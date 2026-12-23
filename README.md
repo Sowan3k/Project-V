@@ -77,7 +77,7 @@ and it stays still if your device asks for less motion.
 To the right is the route's standing, stated plainly: experimental, no second contributor has
 checked it, and nothing here has been checked by an authority.
 
-![The route page for Bangladesh to Germany, with 18 stages and about 36 months. The road runs from stage 5, "Check which application channel your university uses", and splits under the label "Choose one" into stages 6, 7 and 8. They join again at stage 9, "University admission". A panel headed "About this route" shows who the route is for, a button to open stage 1, and a section headed "Before you rely on this route"](docs/screenshots/route-road.png)
+![The route page for Bangladesh to Germany, with 18 stages and about 36 months. The road is a bundle of fine strands. It runs from stage 5, "Check which application channel your university uses", and splits under the label "Choose one" into stages 6, 7 and 8. They join again at stage 9, "University admission". A panel headed "About this route" shows who the route is for, a button to open stage 1, and a section headed "Before you rely on this route"](docs/screenshots/route-road.png)
 
 ### A field, and where it came from
 
@@ -89,7 +89,7 @@ Inside, the information is grouped by **who is making the claim**. An official r
 experience can never merge into one field or overwrite each other. Each one says what kind of
 source it has and whether anyone has confirmed it.
 
-![Stage 14, "Wait for appointment eligibility", open beside its road. The road shows a long red stretch marked "about 27 months". The panel links to the stages before and after it. Under "From official and institutional sources" it warns that the queue is separate from visa processing and is more than 27 months, says it applies to applicants from Bangladesh, and is marked "Official source" and "Not yet confirmed by anyone"](docs/screenshots/step-fields.png)
+![Stage 14, "Wait for appointment eligibility", open beside its road. The road shows a long bundle of dark red strands marked "about 27 months", with a small stem for each month. The panel links to the stages before and after it. Under "From official and institutional sources" it warns that the queue is separate from visa processing and is more than 27 months, says it applies to applicants from Bangladesh, and is marked "Official source" and "Not yet confirmed by anyone"](docs/screenshots/step-fields.png)
 
 ### Adding a route
 
@@ -198,9 +198,10 @@ and stage colours.
 a student in Dhaka on a slow connection is the person this is for. Search, ribbons, roads, steps,
 fields, sources and history all render on the server and need no script to be read.
 
-Eight client components exist, and the list is asserted by a test so that a ninth is a decision
+Nine client components exist, and the list is asserted by a test so that a tenth is a decision
 rather than a drift. Two are the error pages, which Next requires to be client components. Two draw
 the moving flowers behind the page. One lets you drag and zoom the road. One lets you reorder a list.
+One marks the section you are in.
 Two help with the forms: they show one part at a time, and open the box for your own words. Without
 any of them the pages still read and the forms still send.
 
