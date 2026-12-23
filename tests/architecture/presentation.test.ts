@@ -86,7 +86,7 @@ function grounds(): (readonly [string, [number, number, number]])[] {
   return ['surface', 'surface-muted'].map((name) => {
     const token = themeTokens().get(name)
     if (token === undefined) throw new Error(`--color-${name} is missing`)
-    return [name, oklchToRgb(...token) as [number, number, number]] as const
+    return [name, oklchToRgb(...token)] as const
   })
 }
 
