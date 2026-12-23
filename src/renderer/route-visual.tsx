@@ -8,6 +8,7 @@ import {
   RibbonSegment,
   lengthId,
   RoadBed,
+  RoadGlint,
   RoadLengths,
   RoadLight,
   RoadLine,
@@ -175,6 +176,7 @@ export function Road({
           />
         ))}
       </g>
+      <RoadGlint scope={scope} />
 
       {/* Follow the road: the stretch between two stages opens the one it leads to. A second way
           in for a pointer, so it stays out of the tab order and the accessibility tree. */}

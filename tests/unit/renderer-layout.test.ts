@@ -206,7 +206,7 @@ describe('24 — structural equivalence across destinations', () => {
     const geometry = (l: typeof a) =>
       l.nodes.map((n) => ({ rank: n.rank, lane: n.lane, x: n.x, y: n.y, ordinal: n.ordinal }))
     expect(geometry(b)).toEqual(geometry(a))
-    expect(b.edges.map((e) => e.path)).toEqual(a.edges.map((e) => e.path))
+    expect(b.edges.map((e) => e.line)).toEqual(a.edges.map((e) => e.line))
   })
 
   it('is independent of the order steps and edges arrive in', () => {
@@ -302,13 +302,14 @@ describe('24b — generative coverage over shapes nobody special-cased', () => {
 
       // Connectors must stay on the canvas too. Wrap hooks once overshot and were clipped.
       for (const placed of frame.edges) {
-        expect(placed.path).not.toContain('NaN')
-        const numbers = (placed.path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
-        numbers.forEach((value, index) => {
-          const limit = index % 2 === 0 ? frame.width : frame.height
-          expect(value).toBeGreaterThanOrEqual(0)
-          expect(value).toBeLessThanOrEqual(limit)
-        })
+        expect(placed.line.length).toBeGreaterThan(1)
+        for (const [x, y] of placed.line) {
+          expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true)
+          expect(x).toBeGreaterThanOrEqual(0)
+          expect(x).toBeLessThanOrEqual(frame.width)
+          expect(y).toBeGreaterThanOrEqual(0)
+          expect(y).toBeLessThanOrEqual(frame.height)
+        }
       }
     }
   })

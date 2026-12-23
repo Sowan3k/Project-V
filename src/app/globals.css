@@ -551,6 +551,11 @@ a[class*='rounded-control']:active {
     transform: translateY(-3px);
   }
 
+  /* Lifted off the field, so its shade falls further and softer. */
+  .route-station-link:hover .route-card-ground {
+    filter: drop-shadow(0 2px 2px oklch(0.23 0.05 268 / 0.08)) drop-shadow(0 14px 14px oklch(0.23 0.05 268 / 0.13));
+  }
+
   .route-station-link:not([aria-current]):hover .route-station-hit {
     stroke: var(--color-brand-500);
   }
@@ -558,6 +563,21 @@ a[class*='rounded-control']:active {
 
 .route-station-link:hover .route-station-mark {
   transform: scale(1.14);
+}
+
+/* Pressed, a stage goes down with the finger and touches the field. */
+.route-station-link:active .route-stage-card {
+  transform: translateY(2px);
+  transition-duration: 90ms;
+}
+
+.route-station-link:active .route-station-mark {
+  transform: scale(0.94);
+  transition-duration: 90ms;
+}
+
+.route-station-link:active .route-card-ground {
+  filter: drop-shadow(0 1px 1px oklch(0.23 0.05 268 / 0.12));
 }
 
 .route-station-link:focus-visible {
@@ -1098,6 +1118,10 @@ select.vx-field:disabled {
 
 [data-level='far'] .vx-strand-hollow {
   stroke-width: calc(1.8px / var(--z));
+}
+
+[data-level='far'] .vx-glint {
+  display: none;
 }
 
 [data-level='far'] .vx-steady-text {

@@ -8,10 +8,15 @@
 
 export type Knot = readonly [x: number, y: number]
 
-const round = (value: number): number => Math.round(value * 10) / 10
+export const round = (value: number): number => Math.round(value * 10) / 10
 
 /** How far apart the knots of a curve are. Closer adds weight to the page and no detail. */
 const SAMPLE = 26
+/**
+ * The most knots a line may have. React sends a text of 1,024 characters or more to the browser on
+ * its own, and a page that wakes up before it arrives fails to match. So every path stays shorter.
+ */
+const MOST = 72
 
 /** One curve through every knot. Each corner mirrors the one before it, which `S` says shortly. */
 export function curve(knots: readonly Knot[]): string {
@@ -31,7 +36,7 @@ export function curve(knots: readonly Knot[]): string {
  * The same curve in whole steps from knot to knot. A page holds hundreds of fine strands, and
  * this is a third of the length. `S` keeps the line smooth whatever the rounding does.
  */
-function lightCurve(knots: readonly Knot[]): string {
+export function lightCurve(knots: readonly Knot[]): string {
   const at = (index: number): Knot => knots[Math.min(knots.length - 1, Math.max(0, index))] ?? [0, 0]
   let [x, y] = at(0).map(Math.round) as [number, number]
   const parts = [`M${x} ${y}`]
@@ -55,7 +60,7 @@ const ease = (t: number): number => t * t * (3 - 2 * t)
 export function wander(from: number, to: number, cross: number, sway: number, half: number): Knot[] {
   const long = Math.max(0, to - from)
   const sides = Math.max(1, Math.round(long / half))
-  const count = Math.max(2, Math.round(long / SAMPLE), sides * 4)
+  const count = Math.min(MOST, Math.max(2, Math.round(long / SAMPLE), sides * 4))
   return Array.from({ length: count + 1 }, (_, i) => {
     const t = i / count
     const settle = ease(Math.min(1, Math.min(t, 1 - t) * sides * 2.4))
@@ -106,7 +111,7 @@ export function strands(knots: readonly Knot[], count: number, spread: number, s
     if (last !== undefined) lengths.push((lengths[i - 1] ?? 0) + Math.hypot(x - last[0], y - last[1]))
   })
   const total = lengths.at(-1) || 1
-  const waves = Math.max(1, Math.round(total / 150))
+  const waves = Math.max(1, Math.round(Math.min(total / 150, knots.length / 6)))
   return PHASES.slice(0, count).map((phase, strand) => {
     const reach = spread * (strand % 2 === 0 ? 1 : 0.72)
     return lightCurve(

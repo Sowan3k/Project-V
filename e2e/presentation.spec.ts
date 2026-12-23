@@ -154,6 +154,64 @@ test.describe('the road reflows rather than shrinking', () => {
     expect(visible[0], 'the painted road should match this viewport’s density').toBe(expected)
   })
 
+  test('the drawing starts up without React losing its place in it', async ({ page }) => {
+    // Next wakes a long page while it is still arriving. See `arrived` in page-ground.tsx.
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    for (let i = 0; i < 6; i += 1) {
+      await page.goto('/en/routes/e2e-test-route')
+      await expect(page.locator('html')).toHaveAttribute('data-ground', /./)
+    }
+    expect(errors).toEqual([])
+  })
+
+  /** Watches the road for change, and says what it looks like now. */
+  const watchRoad = async (page: Page) => {
+    await page.goto('/en/routes/e2e-test-route')
+    await expect(page.locator('html')).toHaveAttribute('data-ground', /./)
+    await page.evaluate(() => {
+      const road = [...document.querySelectorAll('svg[data-route-visual="road"]')].find(
+        (svg) => svg.getClientRects().length > 0,
+      )
+      if (!road) return
+      new MutationObserver(() => (document.body.dataset.roadMoved = '')).observe(road, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['d'],
+      })
+    })
+    const strands = () =>
+      page.evaluate(() => [...document.querySelectorAll('[data-fine] > path')].map((path) => path.getAttribute('d')).join())
+    // Across the line just past the first number, as a pointer on its way elsewhere would go.
+    const mark = await page.locator('svg[data-route-visual="road"]:visible .route-station-rim').first().boundingBox()
+    if (!mark) throw new Error('the road has no first stage')
+    const [x, y] = [mark.x + mark.width / 2, mark.y + mark.height / 2]
+    const across = (page.viewportSize()?.width ?? 0) >= 768
+    const pass = async () => {
+      for (let step = -4; step <= 4; step += 1)
+        await page.mouse.move(across ? x + 110 : x + step * 5, across ? y + step * 8 : y + 70)
+    }
+    return { strands, pass }
+  }
+
+  test('a strand gives when a pointer passes, and comes back to the same drawing', async ({ page }) => {
+    const { strands, pass } = await watchRoad(page)
+    const still = await strands()
+    await pass()
+    await expect(page.locator('body')).toHaveAttribute('data-road-moved', '')
+    await expect.poll(strands).toBe(still)
+  })
+
+  test('the road keeps still for a reader who asked for less motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const { strands, pass } = await watchRoad(page)
+    const still = await strands()
+    await pass()
+    await page.waitForTimeout(300)
+    expect(await strands()).toBe(still)
+    await expect(page.locator('body')).not.toHaveAttribute('data-road-moved', '')
+  })
+
   test('a road station opens its detail by keyboard without leaving the route', async ({ page }) => {
     await page.goto('/en/routes/e2e-test-route')
 

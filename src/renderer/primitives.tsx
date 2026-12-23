@@ -2,7 +2,7 @@ import { StepCategory, StepEdgeKind, type OwnKindIcon, type OwnKindTone } from '
 import type { GraphStep } from '@/domain/graph/types'
 
 import { above, CARD, DAYS_PER_MONTH, LABEL, type Density, type PlacedEdge, type PlacedNode } from './layout'
-import { curve, FINE, FINE_ON_ARM, knotAt, strands, taper, type Knot } from './strands'
+import { FINE, FINE_ON_ARM, knotAt, lightCurve, round, strands, taper, type Knot } from './strands'
 
 /**
  * The primitives. These are the only hand-drawn shapes in the product: every road and ribbon
@@ -154,7 +154,7 @@ export function CategoryIcon({
 }) {
   return (
     <g
-      transform={`translate(${cx - size / 2} ${cy - size / 2}) scale(${size / 24})`}
+      transform={`translate(${round(cx - size / 2)} ${round(cy - size / 2)}) scale(${size / 24})`}
       fill="none"
       stroke={colour ?? style.ink}
       strokeWidth={36 / size}
@@ -225,14 +225,11 @@ function Bundle({ line, href, colour, arm, density, spread, seed }: {
 }) {
   return (
     <>
-      <path
-        d={strands(line, arm === undefined ? FINE : FINE_ON_ARM, spread, seed).join('')}
-        fill="none"
-        stroke={colour}
-        strokeWidth={THIN}
-        strokeLinecap="round"
-        strokeDasharray={dashOf(arm)}
-      />
+      <g data-fine="" fill="none" stroke={colour} strokeWidth={THIN} strokeLinecap="round" strokeDasharray={dashOf(arm)}>
+        {strands(line, arm === undefined ? FINE : FINE_ON_ARM, spread, seed).map((d, i) => (
+          <path key={i} d={d} />
+        ))}
+      </g>
       <RoadLine href={href} colour={colour} arm={arm} density={density} />
     </>
   )
@@ -247,11 +244,11 @@ export function RoadLengths({ edges, nodes, scope }: {
   return (
     <defs>
       <g id={scope}>
-        {edges.map(({ edge, path }) => (
-          <path key={edge.id} id={lengthId(scope, edge.id)} d={path} />
+        {edges.map(({ edge, line }) => (
+          <path key={edge.id} id={lengthId(scope, edge.id)} d={lightCurve(line)} />
         ))}
         {nodes.map(({ step, line }) => (
-          <path key={step.id} id={lengthId(scope, step.id)} d={curve(line)} />
+          <path key={step.id} id={lengthId(scope, step.id)} d={lightCurve(line)} />
         ))}
       </g>
     </defs>
@@ -278,9 +275,29 @@ export function RoadBed({ edges, density, scope }: {
         <use href={`#${scope}`} stroke="var(--color-surface)" strokeWidth={wide} opacity={0.86} />
       </g>
       {edges.map(({ edge, line, arm }, i) => (
-        <Bundle key={edge.id} line={line} href={`#${lengthId(scope, edge.id)}`} colour="var(--color-road-surface)" arm={arm} density={density} spread={spreadOf(density) * 0.75} seed={i} />
+        <g key={edge.id} data-length={lengthId(scope, edge.id)}>
+          <Bundle line={line} href={`#${lengthId(scope, edge.id)}`} colour="var(--color-road-surface)" arm={arm} density={density} spread={spreadOf(density) * 0.75} seed={i} />
+        </g>
       ))}
     </g>
+  )
+}
+
+/** Light along the upper side of the main strand, broken as it is on a fibre that turns. */
+export function RoadGlint({ scope }: { scope: string }) {
+  return (
+    <use
+      aria-hidden="true"
+      className="vx-glint"
+      href={`#${scope}`}
+      fill="none"
+      stroke="var(--color-surface)"
+      strokeWidth={0.9}
+      strokeLinecap="round"
+      strokeDasharray="22 7 9 5 34 11 5 8"
+      opacity={0.42}
+      transform="translate(0 -1.3)"
+    />
   )
 }
 
@@ -301,6 +318,7 @@ export function StageStretch({
   const across = density.flow === 'across'
   const colour = stageStyle(node.step).line
   const months = (node.step.typicalDurationDays ?? 0) / DAYS_PER_MONTH
+  const root = [across ? 58 : 34, FOOT, arm === undefined ? mainOf(density) : 1] as const
   const roots = months < 3 ? 0 : Math.min(60, Math.floor(months))
   const hairs = Array.from({ length: roots }, (_, i) => {
     const [x, y] = knotAt(node.line, (i + 1) / (months + 1)).map(Math.round) as [number, number]
@@ -315,17 +333,21 @@ export function StageStretch({
       : { half, tip: [x - long, y] as const, path: `M${x} ${y - lean}q-${up} 0-${long} ${lean}` }
   })
   return (
-    <g aria-hidden="true" opacity={faded ? 0.45 : undefined}>
+    <g data-length={lengthId(scope, node.step.id)} opacity={faded ? 0.45 : undefined}>
       {roots === 0 ? null : (
         <>
-          <path d={hairs.map(({ path }) => path).join('')} fill="none" stroke={colour} strokeWidth={THIN} strokeLinecap="round" />
+          <g data-hairs="" fill="none" stroke={colour} strokeWidth={THIN} strokeLinecap="round">
+            {hairs.map(({ path }, i) => (
+              <path key={i} d={path} />
+            ))}
+          </g>
           {hairs.map(({ tip: [x, y], half }, i) => (
             <circle key={i} cx={x} cy={y} r={(across ? 2.4 : 1.7) + (half ? 1.3 : 0)} fill={colour} />
           ))}
         </>
       )}
       <Bundle line={node.line} href={`#${lengthId(scope, node.step.id)}`} colour={colour} arm={arm} density={density} spread={spreadOf(density)} seed={node.ordinal} />
-      <path d={taper(node.line, across ? 58 : 34, FOOT, arm === undefined ? mainOf(density) : 1)} fill={colour} />
+      <path data-root={root.join(' ')} d={taper(node.line, ...root)} fill={colour} />
     </g>
   )
 }
@@ -348,7 +370,7 @@ const STATION = 13
  */
 function corner(x: number, y: number, r: number, [ax, ay]: [number, number], [bx, by]: [number, number]): string {
   // `a` points back along the side it arrives on, `b` along the side it leaves by.
-  const at = (a: number, b: number) => `${x + (a * ax + b * bx) * r} ${y + (a * ay + b * by) * r}`
+  const at = (a: number, b: number) => `${round(x + (a * ax + b * bx) * r)} ${round(y + (a * ay + b * by) * r)}`
   return `L ${at(1.529, 0)} C ${at(1.088, 0)} ${at(0.868, 0)} ${at(0.631, 0.075)} C ${at(0.373, 0.169)} ${at(0.169, 0.373)} ${at(0.075, 0.631)} C ${at(0, 0.868)} ${at(0, 1.088)} ${at(0, 1.529)}`
 }
 
@@ -356,8 +378,8 @@ function corner(x: number, y: number, r: number, [ax, ay]: [number, number], [bx
 function tile(x: number, y: number, width: number, height: number, r: number, flat = false): string {
   const [right, bottom] = [x + width, y + height]
   const top = `${corner(x, y, r, [0, 1], [1, 0])} ${corner(right, y, r, [-1, 0], [0, 1])}`
-  if (flat) return `M ${x} ${bottom} ${top} L ${right} ${bottom} Z`
-  return `M ${x} ${y + height / 2} ${top} ${corner(right, bottom, r, [0, -1], [-1, 0])} ${corner(x, bottom, r, [1, 0], [0, -1])} Z`
+  if (flat) return `M ${round(x)} ${round(bottom)} ${top} L ${round(right)} ${round(bottom)} Z`
+  return `M ${round(x)} ${round(y + height / 2)} ${top} ${corner(right, bottom, r, [0, -1], [-1, 0])} ${corner(x, bottom, r, [1, 0], [0, -1])} Z`
 }
 
 const CARD_RADIUS = 16

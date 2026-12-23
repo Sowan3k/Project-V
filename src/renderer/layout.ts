@@ -2,7 +2,7 @@ import { StepEdgeKind } from '@/domain/enums'
 import { buildTimeline } from '@/domain/graph/order'
 import { activeGraph } from '@/domain/graph/validate'
 import type { GraphEdge, GraphStep, RouteGraph } from '@/domain/graph/types'
-import { curve, joined, passage, wander, type Knot } from './strands'
+import { joined, passage, wander, type Knot } from './strands'
 
 /**
  * The layout pass.
@@ -132,8 +132,7 @@ export interface PlacedNode {
 
 export interface PlacedEdge {
   readonly edge: GraphEdge
-  readonly path: string
-  /** The knots `path` runs through. */
+  /** The line it follows, from where a stage ends to where the next one starts. */
   readonly line: readonly Knot[]
   /** Set when the road here belongs to a choice or an optional branch. */
   readonly arm?: typeof StepEdgeKind.alternative | 'optional'
@@ -147,7 +146,6 @@ export interface Layout {
   /** Step ids in canonical order. Every density must produce the same list. */
   readonly order: readonly string[]
 }
-
 
 /** Longest-path rank. Shared rank is what makes parallel and alternative branches concurrent. */
 function ranks(steps: readonly GraphStep[], edges: readonly GraphEdge[]): Map<string, number> {
@@ -635,7 +633,7 @@ function road(shape: Structure, density: Density): Layout {
     } else lengths.push(level(at, to, c1))
     const knots = joined([[[start, c0]], ...lengths, [[to, c1]]])
     const line = placed(knots.length > 1 ? knots : [[start, c0], [to, c1]])
-    return { edge, line, path: curve(line), arm: shape.arm.get(edge.id) }
+    return { edge, line, arm: shape.arm.get(edge.id) }
   })
 
   return {

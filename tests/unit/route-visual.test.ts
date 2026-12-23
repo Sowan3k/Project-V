@@ -284,3 +284,23 @@ describe('change overlays preserve the route beneath them', () => {
     expect(stageIds(markup)).toEqual(layout(graph, ROAD).order)
   })
 })
+
+describe('the weight of a drawing', () => {
+  /**
+   * React sends a text of 1,024 characters or more to the browser apart from its element. A page
+   * that wakes up before that text arrives fails to match its HTML and is drawn twice.
+   */
+  it('keeps every path short enough to travel with its element, however long a stage lasts', () => {
+    const base = linear(6)
+    const graph: RouteGraph = {
+      ...base,
+      steps: base.steps.map((s, i) => ({ ...s, typicalDurationDays: [7, 90, 820, 1800, 3650, 30][i] ?? null })),
+      edges: [...base.edges, edge('past', 'stage-0', 'stage-5', StepEdgeKind.optional_branch)],
+    }
+    for (const density of [ROAD, ROAD_NARROW]) {
+      const lengths = [...road({ graph }, density).matchAll(/ d="([^"]*)"/g)].map((m) => m[1]?.length ?? 0)
+      expect(lengths.length).toBeGreaterThan(20)
+      expect(Math.max(...lengths)).toBeLessThan(1000)
+    }
+  })
+})
