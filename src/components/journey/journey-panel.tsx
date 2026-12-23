@@ -173,7 +173,7 @@ function StageRow({
   return (
     <Link
       href={`${base}?step=${encodeURIComponent(stage.id)}`}
-      className="relative -mx-3 flex min-h-11 items-start gap-3 rounded-control px-3 py-2.5 transition-colors hover:bg-brand-50 active:bg-brand-50"
+      className="relative -mx-3 flex min-h-11 items-start gap-3 rounded-control px-3 py-2.5 transition-colors hover:bg-surface-muted active:bg-surface-muted"
     >
       <span className="w-6 shrink-0 text-right text-body text-ink-500 tabular-nums">
         {stage.ordinal}
@@ -290,7 +290,7 @@ async function ChangesForYou({
       {reshaped ? <p className="mt-1 text-meta text-ink-700">{t.journey.routeChanged}</p> : null}
       <Link
         href={`/${locale}/routes/${slug}/changes`}
-        className="inline-flex min-h-11 items-center text-meta font-medium text-brand-700 hover:underline"
+        className="inline-flex min-h-11 items-center text-meta font-medium text-brand-700 underline decoration-hairline underline-offset-2 hover:decoration-current"
       >
         {t.journey.seeChanges}
       </Link>
