@@ -7,7 +7,7 @@ import type { Dictionary } from '@/i18n/dictionaries/en'
 import { currentViewer, signOut } from '@/server/auth'
 
 const NAV_LINK =
-  'inline-flex min-h-11 items-center rounded-control px-3 text-body font-medium text-white/85 hover:bg-white/10 hover:text-white'
+  'inline-flex min-h-11 items-center rounded-control px-3 text-body font-medium text-ink-700 hover:bg-hairline/50 hover:text-ink-900'
 const MENU_ITEM =
   'flex min-h-11 w-full items-center rounded-control px-3 text-left text-body text-ink-900 hover:bg-surface-muted'
 
@@ -29,7 +29,7 @@ export async function SiteHeader({
     <header className="vx-glass-deep vx-header h-(--shell-header)">
       <div className={`flex h-full items-center justify-between gap-x-4 ${PAGE_GUTTER}`}>
         <Link href={`/${locale}`} className="shrink-0" aria-label={t.brand.nameEn}>
-          <BrandLockup nameBn={t.brand.nameBn} nameEn={t.brand.nameEn} tone="inverse" />
+          <BrandLockup nameBn={t.brand.nameBn} nameEn={t.brand.nameEn} />
         </Link>
         <nav aria-label={t.common.primaryNavigation} className="-mr-3 flex items-center lg:gap-x-2">
           <div className="hidden items-center md:flex lg:gap-x-2">

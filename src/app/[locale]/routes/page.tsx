@@ -333,7 +333,7 @@ function StageKey({ dictionary: t }: { dictionary: Dictionary }) {
             className="flex size-5 items-center justify-center rounded-xs"
             style={{ backgroundColor: CATEGORY_STYLE[category].line }}
           >
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="var(--color-surface)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d={CATEGORY_STYLE[category].icon} />
             </svg>
           </span>

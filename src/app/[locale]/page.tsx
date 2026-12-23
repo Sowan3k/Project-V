@@ -37,11 +37,11 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             <div className="vx-hero-words">
               <h1
                 lang="bn"
-                className="font-bengali text-display leading-tight font-bold text-balance text-surface"
+                className="font-bengali text-display leading-tight font-bold text-balance text-ink-900"
               >
                 {t.landing.headlineBn}
               </h1>
-              <p className="mt-3 max-w-prose text-panel text-white/85">{t.landing.headline}</p>
+              <p className="mt-3 max-w-prose text-panel text-ink-700">{t.landing.headline}</p>
             </div>
             <form
               action={`/${locale}/routes`}

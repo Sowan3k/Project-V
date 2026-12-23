@@ -2,13 +2,13 @@
   <!--
     VEX drawn as one route, matching BrandMark in src/components/ui.tsx. Heavier and narrower
     than the lockup, with the middle lane on whole pixels at 16px. Fixed brand furniture, no
-    route data (invariant 24). Hex copies of brand-900, accent and surface.
+    route data (invariant 24). Hex copies of brand-700, accent and surface.
   -->
-  <rect width="32" height="32" rx="6" fill="#111f59" />
-  <path d="M24.25 18V14H11.75L10.75 18Z" fill="#fab72a" />
+  <rect width="32" height="32" rx="6" fill="#2e2e2e" />
+  <path d="M24.25 18V14H11.75L10.75 18Z" fill="#f26a4b" />
   <path
     d="M22.62 6H12L8.75 21.84L5.5 6H2L7 26H22.12L24.25 20.24L26.38 26H30L26.06 15.32L29.5 6H25.88L24.25 10.41ZM14.65 9.4H20.25L22.44 15.32L19.75 22.6H11.35Z"
-    fill="#ffffff"
+    fill="#f4efe4"
     fill-rule="evenodd"
   />
 </svg>

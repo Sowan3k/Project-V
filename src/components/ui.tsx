@@ -22,7 +22,7 @@ import type { ReactNode } from 'react'
 
 /* ── Brand ─────────────────────────────────────────────────────────────────────────────── */
 
-/** `default` sits on a light surface, `inverse` on the deep indigo. */
+/** `default` sits on a light surface, `inverse` on near black. */
 export type BrandTone = 'default' | 'inverse'
 
 /**
@@ -45,7 +45,7 @@ export function BrandMark({ size = 28, tone = 'default' }: { size?: number; tone
       {/* The middle lane runs under the letters, so no seam shows where they meet. */}
       <path
         d="M30 12.97V10.07H12.44L11.62 12.97Z"
-        fill={inverse ? 'var(--color-accent)' : 'var(--color-brand-700)'}
+        fill="var(--color-accent)"
       />
       <path
         d="M26.18 0H13.57L8.5 20L3.43 0H0L6.79 24H25.68L30 15.23L34.32 24H38L31.84 11.49L37.5 0H33.82L30 7.76ZM16.18 2.9H23.93L28.16 11.49L23.43 21.1H11.03Z"
@@ -195,7 +195,7 @@ export function buttonClass(
    * against that fill rather than against the gradient.
    */
   const tones: Record<ButtonTone, string> = {
-    primary: 'vx-btn-primary bg-brand-700 text-white',
+    primary: 'vx-btn-primary bg-brand-700 text-surface',
     secondary: 'vx-btn-secondary border border-control bg-surface text-ink-900',
     /**
      * The one tone whose action has a consequence different in kind — Phase 12E.
@@ -206,7 +206,7 @@ export function buttonClass(
      * deliberately the *same* attention colour as every other caution in the product (§7.3):
      * one colour meaning "read this", never a palette of severities.
      */
-    caution: 'bg-caution-900 text-white',
+    caution: 'bg-caution-900 text-surface',
     // Sizeless by nature: it is a link wearing a button's affordances, not a filled control.
     bare: 'px-1 py-0.5 text-body text-brand-700 hover:underline',
   }
@@ -785,7 +785,7 @@ function FlowNumber({ n, here }: { n: number; here: boolean }) {
     <span
       aria-hidden="true"
       className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-micro font-semibold ${
-        here ? 'bg-brand-700 text-white' : 'border border-hairline bg-surface-muted text-ink-500'
+        here ? 'bg-brand-700 text-surface' : 'border border-hairline bg-surface-muted text-ink-500'
       }`}
     >
       {n}

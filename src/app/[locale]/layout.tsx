@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { IBM_Plex_Sans, Mina, STIX_Two_Text } from 'next/font/google'
+import { Inter, JetBrains_Mono, Mina, Playfair_Display } from 'next/font/google'
 import { notFound } from 'next/navigation'
 
 import { BottomTabs } from '@/components/bottom-tabs'
@@ -20,32 +20,40 @@ import '../globals.css'
  */
 
 /**
- * Typefaces: three families, one job each, about 105 KB of woff2 in all.
+ * Typefaces: the theme's three, and one for the Bengali.
  *
  * **Mina, for the Bengali.** The brand name and the headline are Bengali and lead the page. Its
- * strokes keep one width and end in square cuts, as the V, E and X of the mark do, so the name
- * and the mark read as one drawing. Bold only: 35 KB, half the serif it replaced.
+ * strokes keep one width and end in square cuts, as the V, E and X of the mark do.
  *
- * **STIX Two Text, for page titles and section headings.** A serif made for scientific
- * publishing, with clear figures. One weight, for large text only.
+ * **Playfair Display, for page titles and section headings.** Large text only: its thin strokes
+ * are lost at reading size.
  *
- * **IBM Plex Sans, for everything else.** Stage names, dates and money at 13 to 16px. 1, l and I
- * differ, as do 0 and O, and every figure has the same width, so columns of numbers line up.
+ * **Inter, for everything else.** Stage names, dates and money at 13 to 16px.
  *
- * All three are self-hosted by `next/font` at build time and subset to their script: no request
- * to Google, and a fallback with matched metrics so the late swap does not move the page.
+ * **JetBrains Mono, for codes and columns of figures.** Not loaded ahead, because most pages
+ * have none.
+ *
+ * All are self-hosted by `next/font` at build time and subset to their script: no request to
+ * Google, and a fallback with matched metrics so the late swap does not move the page.
  */
-const interfaceFont = IBM_Plex_Sans({
+const interfaceFont = Inter({
   subsets: ['latin'],
   variable: '--font-interface',
   display: 'swap',
 })
 
-const displayFont = STIX_Two_Text({
+const displayFont = Playfair_Display({
   weight: '600',
   subsets: ['latin'],
   variable: '--font-display-face',
   display: 'swap',
+})
+
+const monoFont = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-mono-face',
+  display: 'swap',
+  preload: false,
 })
 
 const bengaliFont = Mina({
@@ -143,7 +151,7 @@ export async function generateMetadata({
  * is one of the most common accessibility failures on the mobile web.
  */
 export const viewport: Viewport = {
-  themeColor: '#18265d',
+  themeColor: '#e9e4d8',
 }
 
 export default async function LocaleLayout({
@@ -161,12 +169,12 @@ export default async function LocaleLayout({
   return (
     <html
       lang={LOCALE_HTML_LANG[locale]}
-      className={`${interfaceFont.variable} ${displayFont.variable} ${bengaliFont.variable}`}
+      className={`${interfaceFont.variable} ${displayFont.variable} ${monoFont.variable} ${bengaliFont.variable}`}
     >
       <body className="min-h-dvh antialiased">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-white focus:px-3 focus:py-2 focus:text-brand-700 focus:shadow"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-surface focus:px-3 focus:py-2 focus:text-brand-700 focus:shadow"
         >
           {t.common.skipToContent}
         </a>

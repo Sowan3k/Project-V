@@ -382,7 +382,7 @@ function tile(x: number, y: number, width: number, height: number, r: number, fl
   return `M ${round(x)} ${round(y + height / 2)} ${top} ${corner(right, bottom, r, [0, -1], [-1, 0])} ${corner(x, bottom, r, [1, 0], [0, -1])} Z`
 }
 
-const CARD_RADIUS = 16
+const CARD_RADIUS = 12
 
 function CardGround({ node, height, fill, line, selected, className }: {
   node: PlacedNode
