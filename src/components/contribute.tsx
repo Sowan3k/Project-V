@@ -7,6 +7,7 @@ import {
 } from '@/app/[locale]/routes/[slug]/actions'
 import {
   CheckRow,
+  CheckRows,
   CONTROL,
   DISCLOSURE,
   FORM,
@@ -251,7 +252,7 @@ function SourceAndScope({
       >
         <fieldset className="mt-1 mb-2">
           <legend className="sr-only">{t.contribute.applicability}</legend>
-          <div className="grid gap-0.5">
+          <CheckRows>
             {FIELD_APPLICABILITIES.map((scope) => (
               <CheckRow
                 key={scope}
@@ -262,7 +263,7 @@ function SourceAndScope({
                 {t.applicability[scope]}
               </CheckRow>
             ))}
-          </div>
+          </CheckRows>
           <p className="mt-1 text-meta text-ink-500">{t.contribute.applicabilityHint}</p>
         </fieldset>
       </Disclosure>

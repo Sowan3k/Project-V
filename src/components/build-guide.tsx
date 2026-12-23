@@ -20,6 +20,8 @@ export function BuildOutline({ steps }: { steps: readonly string[] }) {
   )
 }
 
+const GUIDE_CARD = 'rounded-panel border border-hairline bg-surface p-4 shadow-panel'
+
 const GUIDE_LINK =
   'inline-flex min-h-11 items-center text-meta font-medium text-brand-700 underline decoration-hairline underline-offset-2 lg:min-h-9'
 
@@ -59,7 +61,7 @@ export function BuildGuide({
       id="build-guide"
       aria-labelledby="build-guide-title"
       data-build-guide
-      className="scroll-mt-32 rounded-control bg-brand-50 p-4"
+      className={`scroll-mt-32 ${GUIDE_CARD}`}
     >
       <h3 id="build-guide-title" className="text-body font-semibold text-ink-900">
         {stages.length === 0 ? t.build.guideEmpty : t.build.guideTitle}
@@ -69,7 +71,12 @@ export function BuildGuide({
           <p className="mt-1 text-meta text-ink-700">
             {next === undefined ? t.build.guideDone : t.build.guideNote}
           </p>
-          <p className="mt-3 text-meta font-medium text-ink-900">
+          {next === undefined ? null : (
+            <LinkButton href={next.href} className="mt-3 max-sm:w-full">
+              {t.build.guideNext(next.label)}
+            </LinkButton>
+          )}
+          <p className="mt-4 text-meta font-medium text-ink-900">
             {t.build.guideProgress(done, stages.length)}
           </p>
           <ol className="mt-1 divide-y divide-hairline">
@@ -77,7 +84,7 @@ export function BuildGuide({
               <li key={stage.id}>
                 <Link
                   href={stage.href}
-                  className="flex min-h-11 items-center justify-between gap-3 text-meta hover:text-brand-700 lg:min-h-9"
+                  className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-control px-2 py-2 text-meta transition-colors hover:bg-surface-muted lg:min-h-9"
                 >
                   <span className="min-w-0 text-ink-900">
                     {stage.ordinal}. {stage.label}
@@ -107,12 +114,7 @@ export function BuildGuide({
         </ul>
         <p className="mt-1 text-meta text-ink-700">{t.build.changeNote}</p>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        {next === undefined ? null : (
-          <LinkButton href={next.href}>{t.build.guideNext(next.label)}</LinkButton>
-        )}
-        <CloseGuide href={closeHref} dictionary={t} />
-      </div>
+      <CloseGuide href={closeHref} dictionary={t} />
     </section>
   )
 }
@@ -137,7 +139,7 @@ export function BuildStageGuide({
   const next = nextEmpty(stages, stage.ordinal)
   const done = stages.filter((each) => each.facts > 0).length
   return (
-    <section aria-label={t.build.guideOpen} data-build-guide className="rounded-control bg-brand-50 p-4 text-meta text-ink-900">
+    <section aria-label={t.build.guideOpen} data-build-guide className={`text-meta text-ink-900 ${GUIDE_CARD}`}>
       <p className="font-medium">{t.build.guideProgress(done, stages.length)}</p>
       <h3 className="mt-3 font-semibold">{t.build.addWhat}</h3>
       <ul className="mt-2 flex flex-wrap gap-2">

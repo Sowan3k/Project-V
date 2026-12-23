@@ -886,7 +886,7 @@ export const en = {
       {
         mark: 'Stages',
         title: 'What are its stages?',
-        note: 'Tick the ones this route needs. Say who needs each one. Rename them, move them, or add your own.',
+        note: 'Tick the ones this route needs. Rename them, move them, or add your own.',
       },
       {
         mark: 'Name',
@@ -923,6 +923,7 @@ export const en = {
       instead: 'Another way to do the stage above',
     } satisfies Record<StageFit, string>,
     fitOf: (name: string) => `Who needs ${name}`,
+    fitTitle: 'IELTS or MOI? A test only some need?',
     fitExample:
       'IELTS or MOI: tick both, put MOI under IELTS, and choose “Another way to do the stage above”. GRE for a few: choose “Only some programmes need this”.',
     startPlain: 'Start with one stage that everyone does. Then add the choices.',

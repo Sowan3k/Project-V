@@ -75,7 +75,7 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
   )
 
   const nav = (part: 'first' | 'middle') => (
-    <div className="vx-script mt-8 flex flex-wrap items-center gap-3">
+    <div className="vx-script vx-form-actions mt-6">
       <button type="button" data-next className={`vx-press ${buttonClass('primary')}`}>
         {t.build.next}
       </button>
@@ -84,7 +84,7 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
   )
 
   return (
-    <PageCanvas sheet="narrow" className="py-10">
+    <PageCanvas sheet="narrow" className="pt-10 pb-6">
       <div className="max-w-160">
         <h1 className="text-title font-semibold text-ink-900">{t.contribute.createRoute}</h1>
 
@@ -164,7 +164,7 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
                 hidden
                 tabIndex={-1}
                 role="status"
-                className="mt-6 rounded-control bg-brand-50 p-4 text-body text-ink-900 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-medium [&_a]:text-brand-700 [&_a]:underline"
+                className="mt-6 rounded-panel border border-hairline bg-surface p-4 text-body shadow-raised text-ink-900 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-medium [&_a]:text-brand-700 [&_a]:underline"
               >
                 <p className="font-semibold">{t.build.similarTitle}</p>
                 <p className="mt-1 text-ink-700">{t.build.similarNote}</p>
@@ -211,7 +211,7 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
                 <p data-review-none>{t.build.reviewNone}</p>
               </div>
               <p className="mt-6 text-meta text-ink-500">{t.contribute.createRouteLede}</p>
-              <div className="mt-4 flex flex-wrap items-center gap-3">
+              <div className="vx-form-actions mt-4">
                 <button type="submit" className={`vx-press ${buttonClass('primary')}`}>
                   {t.contribute.publish}
                 </button>
