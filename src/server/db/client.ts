@@ -1,11 +1,12 @@
 import { PrismaClient } from '@prisma/client'
 
+import { databaseAddresses } from '@/lib/database-address'
 import { writeGuardExtension } from '@/server/write-guard'
 
 /**
  * Prisma client singleton.
  *
- * Standard Node-runtime client against Neon's pooled endpoint — not the edge driver
+ * Standard Node-runtime client against the pooled address (`databaseAddresses`), not the edge driver
  * (CLAUDE.md §4). The global cache keeps Next's dev-server hot reload from opening a new
  * pool on every module reload.
  *
@@ -15,6 +16,7 @@ import { writeGuardExtension } from '@/server/write-guard'
  */
 const base = (): PrismaClient =>
   new PrismaClient({
+    datasourceUrl: databaseAddresses(process.env)?.app,
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   })
 

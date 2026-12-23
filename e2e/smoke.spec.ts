@@ -66,5 +66,5 @@ test('the health probe reports a reachable database and never leaks a connection
   expect(serialised).not.toContain('postgres')
   expect(serialised).not.toContain('password')
   expect(serialised).not.toContain('neon.tech')
-  expect(serialised).not.toContain('supabase')
+  expect(serialised).not.toContain('prisma.io')
 })

@@ -181,8 +181,8 @@ a Prisma client extension, or a Postgres trigger.
 
 ## Built with
 
-Next.js 15 and React 19 on the App Router, TypeScript in strict mode, Prisma against Postgres
-on Supabase, Auth.js for Google sign-in, Tailwind for styling, Vitest and Playwright for
+Next.js 15 and React 19 on the App Router, TypeScript in strict mode, Prisma against
+Prisma Postgres, Auth.js for Google sign-in, Tailwind for styling, Vitest and Playwright for
 tests, deployed on Vercel.
 
 The route visuals are a data-driven SVG renderer built from hand-authored primitives, with no
@@ -220,8 +220,8 @@ npm run db:deploy              # apply migrations
 npm run dev                    # http://localhost:3000
 ```
 
-Vercel does not run migrations. Apply new ones to the live database before you deploy the code that
-reads them.
+On Vercel the build applies new migrations to the live database first. If one fails, the build fails
+and the live version stays. A preview build never changes a database that already holds tables.
 
 ```bash
 npm run lint                   # eslint, including the database import boundary

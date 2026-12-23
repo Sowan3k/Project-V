@@ -1732,7 +1732,7 @@ export const en = {
 
     processorsTitle: 'Who else is involved',
     processorsBody:
-      'The site runs on Vercel and its database is on Supabase; both necessarily handle requests and store data on this service’s behalf. Signing in goes to Google. If you use the optional support link you leave this site for Gumroad, and no payment detail ever reaches us.',
+      'The site runs on Vercel and its database is on Prisma Postgres; both necessarily handle requests and store data on this service’s behalf. Signing in goes to Google. If you use the optional support link you leave this site for Gumroad, and no payment detail ever reaches us.',
 
     contactTitle: 'Contact',
     contactPending:

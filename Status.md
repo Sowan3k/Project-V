@@ -30,20 +30,22 @@ new theme. All three were asked for by the owner.
   the white and blue look. The stage colours were refitted, because several fell under 3:1 once the
   page stopped being white. The contrast tests now measure against both grounds.
 
-**Before this version is deployed**, the three newest migrations must be applied to the live
-database, in this order (`npm run db:deploy` applies them all):
+**The live database moves to Prisma Postgres**, by the owner's decision, because nobody could reach
+the old Neon account. Supabase was prepared first and then dropped, because its free plan was full.
 
-1. `20261223150000_anything_else` adds two enum values.
-2. `20261223160000_own_kinds` adds two types and seven nullable columns.
-3. `20261223180000_close_data_api` shuts the public web API that Supabase puts in front of every
-   table. On any other database it does nothing.
+- It is linked in Vercel under Storage with the prefix `VEX`, beside the old one, because Vercel
+  does not let two linked databases share a name. `src/lib/database-address.ts` prefers it as soon as it is
+  there. Unlinking it puts the site back on the old database.
+- **Vercel now applies migrations before it builds** (`vercel-build`, `scripts/db/prepare-deploy.ts`).
+  Vercel already holds the address, so nobody copies a password. If a migration fails the build
+  fails, and the live version stays live.
+- **A preview never changes a database that holds a table.** It may fill a new and empty one. That is how
+  the new database gets its tables before the merge.
+- The build prints no host and no login. Tried on local databases: old, new and empty, filled,
+  missing, unreachable, and one where the migration fails.
 
-None of them changes a row. The second one matters most: the pages read its columns, so they fail on a
-database that does not have them. Vercel does not run migrations.
-
-**The live database moves to Supabase**, by the owner's decision, because nobody could reach the old
-Neon account. All 210 database tests pass there in rehearsal: a login that owns the tables but is
-not a superuser, behind a pooler in transaction mode. The privacy page names Supabase.
+Two migrations are new: `20261223150000_anything_else` adds two enum values, and
+`20261223160000_own_kinds` adds two types and seven nullable columns. Neither changes a row.
 
 ---
 
