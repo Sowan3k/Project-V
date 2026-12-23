@@ -583,7 +583,7 @@ export function inputClass(size: FieldSize = 'default', className = ''): string 
    * The selector needs an element **and** a class to outweigh Tailwind's `px-3`, which is why
    * this is a marker class rather than a bare `select` rule.
    */
-  return `vx-field mt-1 block w-full rounded-control border border-control bg-surface ${sizing} text-body text-ink-900 ${className}`
+  return `vx-field mt-1 block w-full rounded-control border border-control bg-surface ${sizing} text-body font-normal text-ink-900 ${className}`
 }
 
 export function labelClass(size: FieldSize = 'default'): string {
@@ -618,7 +618,7 @@ export function FormField({
       {label}
       {children}
       {hint === undefined ? null : (
-        <span className="mt-1 block text-meta text-ink-500">{hint}</span>
+        <span className="mt-1 block text-meta font-normal text-ink-500">{hint}</span>
       )}
     </label>
   )
