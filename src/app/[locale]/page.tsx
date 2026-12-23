@@ -1,207 +1,238 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { ActivityBand } from '@/components/activity-band'
-import { ContentColumn, GridRegion, PageCanvas, PageGrid } from '@/components/layout'
-import { CategoryRoad } from '@/components/category-road'
-import { HowItWorksTiles } from '@/components/how-it-works'
-import { Chip, LinkButton, Panel } from '@/components/ui'
+import { CountryFlag } from '@/components/country-flag'
+import { HowItWorksStrip } from '@/components/how-it-works'
+import { PageCanvas } from '@/components/layout'
+import { rendererStrings } from '@/components/route-shared'
+import { buttonClass, FormField, inputClass } from '@/components/ui'
+import { STUDY_LEVELS } from '@/domain/enums'
+import { estimatedDurationDays } from '@/domain/fly-window'
 import { isLocale } from '@/i18n/config'
+import type { Dictionary } from '@/i18n/dictionaries/en'
 import { getDictionary } from '@/i18n/get-dictionary'
-import { platformActivity } from '@/server/activity/read'
-import { destinationSummaries } from '@/server/routes/read'
+import { countryName } from '@/lib/country-name'
+import { Ribbon } from '@/renderer'
+import { availableFilters, searchRoutes, type RouteSummary } from '@/server/routes/read'
 
 /**
- * Landing — VR-01, FR-01, D-03.
- *
- * "The first interaction should resemble searching for a journey rather than browsing
- * articles" (§8.1), and complexity appears only after the visitor acts. Nothing here needs an
- * account, and nothing here reads a session.
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **Phase 12D: the page had a hero and then a void.** VR-01's defining element is the
- * illustrated road running from origin to destination, and there was no visualisation on the
- * homepage at all — on a 1440px screen the page was a headline, four chips, and roughly six
- * hundred pixels of nothing. That is the single clearest reason the deployment read as a
- * prototype: the product's whole idea is a road, and its front page did not show one.
- *
- * **What the illustration is, and what it deliberately is not.** VR-01 draws a Bangladesh →
- * Germany road with named stages. Ours draws the **six step categories** and says so in the
- * caption. A plausible-looking route on the front page is precisely the fake content Gate 2
- * forbids and §45 warns about: a reader cannot tell an illustrative route from a researched
- * one, and this entire product rests on that difference staying visible. What is drawn is
- * real — the six categories every route is built from, through the same renderer that draws
- * every route (invariant 24).
+ * Landing: choose a destination, or read every route against one time axis. Nothing here needs
+ * an account or reads a session.
  */
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
   if (!isLocale(locale)) notFound()
   const t = await getDictionary(locale)
-  /*
-   * Both in one round trip. This is the first page a cold visitor loads and Neon's wake-up is
-   * already the slow part, so two sequential queries would be two chances to make the worst
-   * case worse.
-   */
-  const [destinations, activity] = await Promise.all([destinationSummaries(), platformActivity()])
-
-  const principles = [
-    t.principles.free,
-    t.principles.communityMaintained,
-    t.principles.noDocumentUpload,
-    t.principles.noAccountNeededToRead,
-  ]
+  const [results, options] = await Promise.all([searchRoutes(), availableFilters()])
+  const destinations = options.destinations
+    .map((code) => ({ code, name: countryName(code) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 
   return (
     <>
-      {/* ── Hero — Phase 12K ─────────────────────────────────────────────────────────
-        `vx-ground` replaces flat white with two very wide, very low-chroma washes at the brand
-        hue. Chroma is about a tenth of what a category fill carries: a reader should not be
-        able to name the colour, only notice that the corner is not the same white as the
-        middle. Nothing is read against the extremes, so it costs nothing in contrast.
-      */}
-      <section className="vx-ground border-b border-hairline">
-      <PageCanvas className="pt-14 pb-16 sm:pt-20">
-        <PageGrid>
-          <GridRegion span={5}>
-            {/*
-              §8.5.6 asks for "Bengali identity, English interface", and the identity half was
-              one line of 20px text above a 40px heading — outweighed by the thing it is meant
-              to introduce. At display size with a rule beneath it, the first thing a
-              Bangladeshi visitor sees is their own script (Phase 12K).
-            */}
-            <p
+      <section className="vx-hero pb-32">
+        <PageCanvas sheet="none" className="pt-10 sm:pt-16">
+          <div className="@container">
+            <h1
               lang="bn"
-              className="vx-wordmark font-bengali text-title font-semibold text-brand-900 lg:text-display"
+              className="font-bengali text-display leading-tight font-bold text-balance text-surface"
             >
               {t.landing.headlineBn}
-            </p>
-            <h1 className="mt-5 text-title font-semibold tracking-tight text-balance text-ink-900 sm:text-display">
-              {t.landing.headline}
             </h1>
-            <ContentColumn width="reading">
-              <p className="mt-5 text-base leading-7 text-ink-700">{t.landing.subhead}</p>
-            </ContentColumn>
-
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <LinkButton href={`/${locale}/routes`}>{t.landing.findMyRoute}</LinkButton>
-              {/* Was an anchor to the band below. VR-01's secondary call to action means
-                  "explain this to me", and a band of four tiles is not that explanation —
-                  the page is (Phase 12J). */}
-              <Link
-                href={`/${locale}/how-it-works`}
-                className="vx-underline text-sm font-medium text-brand-700"
-              >
-                {t.nav.howItWorks}
-              </Link>
-            </div>
-
-            <ul className="mt-7 flex flex-wrap gap-2">
-              {principles.map((principle) => (
-                <li key={principle}>
-                  <Chip>{principle}</Chip>
-                </li>
-              ))}
-            </ul>
-
-            {/*
-              VR-01's popular destinations, where VR-01 puts them — Phase 12H.
-
-              ───────────────────────────────────────────────────────────────────────────
-              They had a band of their own below "How it works", four cards wide, while the
-              hero's left column ran out of content about 250px above the bottom of the
-              illustration beside it. So the page had a hole in its first screen and an extra
-              band underneath, which is the same content costing more scrolling.
-
-              VR-01 draws them as a row of quiet links directly under the call to action, and
-              that is also where they are most useful: the first question a visitor has is
-              "is my destination even here?", and this answers it before they search.
-
-              A count of routes written, never of followers or visits. Nothing here says a
-              destination is popular, safe or good — only that routes exist for it
-              (invariants 12, 13, 14).
-            */}
-            {destinations.length === 0 ? null : (
-              <div className="mt-9 border-t border-hairline pt-6">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <h2 className="text-panel font-semibold text-ink-900">
-                    {t.landing.destinationsTitle}
-                  </h2>
-                  <Link
-                    href={`/${locale}/routes`}
-                    className="text-meta font-medium text-brand-700 hover:underline"
-                  >
-                    {t.landing.browseAll}
-                  </Link>
-                </div>
-                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            <p className="mt-3 max-w-prose text-panel text-white/85">{t.landing.headline}</p>
+            <form
+              action={`/${locale}/routes`}
+              method="get"
+              className="mt-8 grid max-w-3xl grid-cols-2 gap-x-3 gap-y-4 rounded-panel bg-surface p-4 shadow-raised sm:p-5 @xl:grid-cols-[1fr_1fr_auto] @xl:items-end"
+            >
+              {/* The headline promises routes from Bangladesh, so the search keeps to them. */}
+              <input type="hidden" name="from" value="BD" />
+              <FormField label={t.landing.country}>
+                <select name="to" defaultValue="" className={inputClass()}>
+                  <option value="">{t.landing.anyCountry}</option>
                   {destinations.map((destination) => (
-                    <li key={destination.country}>
-                      <Link
-                        href={`/${locale}/routes?to=${encodeURIComponent(destination.country)}`}
-                        className="vx-tile flex items-baseline justify-between gap-3 rounded-control border border-hairline bg-surface px-3 py-2 hover:border-brand-500"
-                      >
-                        <span className="text-meta font-semibold text-ink-900">
-                          {destination.country}
-                        </span>
-                        <span className="text-micro text-ink-500">
-                          {t.landing.destinationRouteCount(destination.routeCount)}
-                        </span>
-                      </Link>
-                    </li>
+                    <option key={destination.code} value={destination.code}>
+                      {destination.name}
+                    </option>
                   ))}
-                </ul>
-              </div>
-            )}
-          </GridRegion>
-
-          <GridRegion span={7}>
-            {/*
-              The one element on this page entitled to say *look here* — so it carries the
-              third elevation and nothing else on the page changes weight (Phase 12K).
-
-              `vx-draw` animates the road building and the stages landing on it in order. It is
-              presentation, not renderer logic: the renderer emits the same SVG it emits
-              everywhere, this stylesheet animates it from outside, and the same component on
-              any other page draws statically (invariant 24). Off under reduced motion.
-            */}
-            <Panel className="vx-hero-panel vx-draw">
-              <CategoryRoad dictionary={t} />
-              <p className="mt-4 text-panel font-medium text-ink-900">
-                {t.landing.illustrationCaption}
-              </p>
-              {/* Said plainly rather than in a footnote: an illustration that could be
-                  mistaken for a route is worse than no illustration. */}
-              <p className="mt-1 text-meta leading-6 text-ink-500">
-                {t.landing.illustrationNote}
-              </p>
-            </Panel>
-          </GridRegion>
-        </PageGrid>
-      </PageCanvas>
-      </section>
-
-      {/* ── How it works ─────────────────────────────────────────────────────────────── */}
-      <section id="how-it-works" className="scroll-mt-6 border-y border-hairline bg-surface">
-        <PageCanvas className="py-12">
-          <HowItWorksTiles dictionary={t} locale={locale} />
+                </select>
+              </FormField>
+              <FormField label={t.search.studyLevel}>
+                <select name="level" defaultValue="" className={inputClass()}>
+                  <option value="">{t.landing.anyLevel}</option>
+                  {STUDY_LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {t.studyLevel[level]}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              <button
+                type="submit"
+                className={buttonClass('primary', {
+                  className: 'vx-press @max-xl:col-span-2',
+                })}
+              >
+                {t.landing.findMyRoute}
+              </button>
+            </form>
+          </div>
         </PageCanvas>
       </section>
 
-      {/*
-        Where the record stands — Phase 13C, from VR-12's "Built by Students" band.
-
-        This replaces the empty-destinations sentence Phase 12H put here rather than sitting
-        beside it. Both answer §45's cold start by saying plainly that the platform is young;
-        this one also has something to say once it is not, so keeping both would have been two
-        overlapping empty states with one of them going stale.
-
-        When destinations exist they stay in the hero, where VR-01 puts them. This band is
-        about the record as a whole — how much of it there is, how many people wrote it, and
-        when it last moved.
-      */}
-      <PageCanvas className="py-12">
-        <ActivityBand activity={activity} dictionary={t} locale={locale} />
+      <PageCanvas sheet="none" className="relative -mt-24 pb-10">
+        {results.routes.length === 0 ? null : (
+          <TimeChart routes={results.routes} total={results.total} dictionary={t} locale={locale} />
+        )}
+        <HowItWorksStrip dictionary={t} locale={locale} />
       </PageCanvas>
     </>
+  )
+}
+
+const DAYS_PER_MONTH = 30.4
+const COLUMNS = '@3xl:grid-cols-[minmax(12rem,18rem)_8.5rem_1fr_1.25rem]'
+
+/** Every route drawn to one scale, in alphabetical order of country, so length can be compared. */
+function TimeChart({
+  routes,
+  total,
+  dictionary: t,
+  locale,
+}: {
+  routes: readonly RouteSummary[]
+  total: number
+  dictionary: Dictionary
+  locale: string
+}) {
+  const kind = (route: RouteSummary) =>
+    [t.studyLevel[route.studyLevel]]
+      .concat(route.mechanism === null ? [] : t.routeMechanism[route.mechanism].toLowerCase())
+      .join(', ')
+  const rows = routes
+    .map((route) => ({
+      route,
+      country: countryName(route.destinationCountry),
+      days: estimatedDurationDays(route.graph),
+      /** The intake is added only where it is needed to tell two routes apart. */
+      detail: routes.some(
+        (other) =>
+          other.id !== route.id &&
+          other.destinationCountry === route.destinationCountry &&
+          kind(other) === kind(route),
+      )
+        ? [kind(route), route.intake].filter(Boolean).join(', ')
+        : kind(route),
+    }))
+    .sort(
+      (a, b) => a.country.localeCompare(b.country) || a.route.title.localeCompare(b.route.title),
+    )
+  const scaleDays = Math.max(1, ...rows.map((row) => row.days ?? 0))
+  const months = scaleDays / DAYS_PER_MONTH
+  const every = [1, 3, 6, 12, 24].find((size) => months / size <= 5) ?? 36
+  const ticks = Array.from({ length: Math.floor(months / every) + 1 }, (_, i) => ({
+    month: i * every,
+    left: `${((i * every) / months) * 100}%`,
+  }))
+  const lines = ticks.map((tick) => (
+    <span
+      key={tick.month}
+      aria-hidden="true"
+      className="absolute inset-y-0 w-px bg-hairline"
+      style={{ left: tick.left }}
+    />
+  ))
+
+  return (
+    <section
+      aria-labelledby="time-chart"
+      className="@container rounded-panel border border-hairline bg-surface shadow-raised"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 px-4 pt-4 sm:px-6">
+        <h2 id="time-chart" className="text-panel font-semibold text-ink-900">
+          {t.landing.chartTitle}
+        </h2>
+        <p className="text-meta text-ink-500">{t.landing.chartUnit}</p>
+      </div>
+
+      <div aria-hidden="true" className={`grid gap-x-4 px-4 pt-3 sm:px-6 ${COLUMNS}`}>
+        <div className="relative h-7 @3xl:col-start-3">
+          {ticks.map((tick) => (
+            <span
+              key={tick.month}
+              className={`absolute top-0 text-micro whitespace-nowrap text-ink-500 tabular-nums ${tick.month === 0 ? '' : '-translate-x-1/2'}`}
+              style={{ left: tick.left }}
+            >
+              {tick.month === 0 ? t.landing.tickStart : tick.month}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <ul className="divide-y divide-hairline border-t border-hairline">
+        {rows.map(({ route, country, days, detail }, index) => (
+          <li key={route.id}>
+            <Link
+              href={`/${locale}/routes/${route.slug}`}
+              className={`group relative grid grid-cols-[1fr_auto] items-center gap-x-4 px-4 transition-colors duration-150 hover:bg-brand-50 focus-visible:bg-brand-50 active:bg-surface-muted sm:px-6 ${COLUMNS}`}
+            >
+              <span className="flex min-w-0 items-center gap-3 py-2.5">
+                <CountryFlag code={route.destinationCountry} />
+                <span className="min-w-0">
+                  <span className="block text-body font-semibold text-ink-900 group-hover:text-brand-700">
+                    {country}
+                  </span>
+                  <span className="block text-meta text-ink-500">{detail}</span>
+                </span>
+              </span>
+              <span className="text-body text-ink-700 tabular-nums">
+                {days === null ? t.landing.lengthUnknown : t.route.durationShort(days)}
+              </span>
+              <span
+                aria-hidden="true"
+                className="relative flex min-h-11 items-center self-stretch @max-3xl:col-span-2 @max-3xl:pb-3"
+              >
+                {lines}
+                {days === null ? null : (
+                  <span
+                    className="vx-draw-across relative block w-full"
+                    style={{ '--i': index } as React.CSSProperties}
+                  >
+                    <Ribbon
+                      graph={route.graph}
+                      strings={rendererStrings(t)}
+                      scaleDays={scaleDays}
+                    />
+                  </span>
+                )}
+              </span>
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                aria-hidden="true"
+                className="text-ink-500 transition-transform duration-300 ease-(--ease-spring) group-hover:translate-x-1 group-hover:text-brand-700 @max-3xl:hidden"
+              >
+                <path d="m6 3.5 4.5 4.5L6 12.5" />
+              </svg>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      {total > rows.length ? (
+        <p className="border-t border-hairline px-4 py-2 sm:px-6">
+          <Link
+            href={`/${locale}/routes`}
+            className="inline-flex min-h-11 items-center text-body font-medium text-brand-700 hover:underline"
+          >
+            {t.landing.allRoutes(total)}
+          </Link>
+        </p>
+      ) : null}
+    </section>
   )
 }

@@ -203,7 +203,8 @@ describe('the trust surface works without JavaScript', () => {
 
   it('discloses detail with <details>, not with state', () => {
     const trust = read('src/components/trust.tsx')
-    expect(trust).toMatch(/<details/)
+    expect(trust).toMatch(/<Disclosure/)
+    expect(read('src/components/ui.tsx')).toMatch(/export function Disclosure[\s\S]*?<details/)
     expect(trust).not.toMatch(/useState|onClick/)
   })
 })

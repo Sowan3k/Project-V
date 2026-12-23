@@ -235,7 +235,10 @@ describe('invariant 23, FR-39, BR-10 — quiet is not a defect', () => {
      */
     const code = stripComments(dictionary)
     const start = code.indexOf('lifecycle: {')
-    const block = code.slice(start, code.indexOf('\n  admin: {', start))
+    // Through the end of the state names, which follow it.
+    const names = code.indexOf('\n  routeLifecycle: {', start)
+    expect(names).toBeGreaterThan(start)
+    const block = code.slice(start, code.indexOf('\n  }', names + 1))
     expect(block).not.toMatch(/out of date|no longer valid|unreliable|abandoned/i)
 
     /**

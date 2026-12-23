@@ -6,41 +6,8 @@ import { PATH_HEADER } from '@/middleware'
 import { currentViewer } from '@/server/auth'
 
 /**
- * The phone's primary navigation — Phase 12F, VR-12 and VR-13.
- *
- * ═════════════════════════════════════════════════════════════════════════════════════════
- * **Why a bottom bar rather than a smaller header.** Every phone panel in VR-12, VR-13 and
- * VR-14 has one, and it is not decoration: a phone's reachable area is the bottom third of
- * the screen, and this product's two primary destinations — find a route, look at my journey
- * — are things a reader moves between constantly. A header nav on a phone puts both of them
- * where a thumb cannot get to them, and the whole of Phase 12F is the observation that a
- * phone needs a different *information architecture*, not a narrower one.
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **Four tabs, as VR-12 draws them.**
- *
- * Until Phase 14 there were three. The fourth, Updates, had nowhere to lead: there was no
- * cross-route updates page, and a tab that leads nowhere is worse than an absent one. Phase 14
- * built the page, so the tab came back. Proactive notification is still deferred (§35, §8.6):
- * the tab carries no unread count, because this page is how a reader learns of change.
- *
- * **Account is one tab that means two things**, because on this platform they are the same
- * thing. Signed in it goes to the reader's own contributor page — the same page everybody else
- * sees, since there is no private profile and nothing private to show (§24.3). Signed out it
- * goes to sign-in. Both answer "who am I here?".
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **Server-rendered, no client component, and the active tab comes from a request header.**
- *
- * `usePathname` is a client hook and this bar must not add a bundle. The middleware sets
- * `x-vindeshi-path` on every localised request and this reads it — see `src/middleware.ts`
- * for why that beats threading an `activeTab` prop through fourteen pages.
- *
- * Every tab is a real `<Link>` to a real URL, so the whole bar works with JavaScript disabled,
- * is keyboard reachable in document order, and `aria-current="page"` announces the active one
- * rather than leaving it to a colour. Touch targets are 56px tall, comfortably over the 44px
- * minimum, and the bar carries `env(safe-area-inset-bottom)` so it clears the home indicator
- * on a notched phone rather than sitting under it.
+ * The phone's section links, fixed within reach of a thumb. The active tab is read from the
+ * request path that the middleware sets, so the bar needs no client code.
  */
 export async function BottomTabs({
   dictionary: t,
@@ -53,9 +20,24 @@ export async function BottomTabs({
   const pathname = (await headers()).get(PATH_HEADER) ?? ''
 
   const tabs = [
-    { id: 'explore', href: `/${locale}/routes`, label: t.nav.explore, icon: <ExploreIcon /> },
-    { id: 'journey', href: `/${locale}/journeys`, label: t.nav.myJourney, icon: <JourneyIcon /> },
-    { id: 'updates', href: `/${locale}/updates`, label: t.nav.updates, icon: <UpdatesIcon /> },
+    {
+      id: 'explore',
+      href: `/${locale}/routes`,
+      label: t.nav.explore,
+      icon: <ExploreIcon />,
+    },
+    {
+      id: 'journey',
+      href: `/${locale}/journeys`,
+      label: t.nav.myJourney,
+      icon: <JourneyIcon />,
+    },
+    {
+      id: 'updates',
+      href: `/${locale}/updates`,
+      label: t.nav.updates,
+      icon: <UpdatesIcon />,
+    },
     {
       /*
        * Phase 12F pointed this at the signed-in person's *public contributor page*, because
@@ -81,24 +63,28 @@ export async function BottomTabs({
        * two-panel composition beside it; a bar pinned across the bottom of a 768px screen
        * would be taking a whole row of a layout that does not need it.
        */
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-surface md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 vx-glass border-t border-hairline md:hidden"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <ul className="flex">
         {tabs.map((tab) => {
-          // Prefix rather than equality: /routes/<slug> and /routes/new are both Explore.
-          const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`)
+          // Prefix rather than equality: /routes/<slug> and /routes/new are both Explore. A
+          // reader's own plan for a route lives under that route, but it is their journey.
+          const own = /\/routes\/[^/]+\/journey$/.test(pathname)
+          const active = own
+            ? tab.id === 'journey'
+            : pathname === tab.href || pathname.startsWith(`${tab.href}/`)
           return (
             <li key={tab.id} className="flex-1">
               <Link
                 href={tab.href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-2 text-micro ${
-                  active ? 'font-semibold text-brand-900' : 'text-ink-500'
+                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 pt-2 pb-1.5 text-micro transition-colors duration-150 active:bg-surface-muted ${
+                  active ? 'font-semibold text-brand-700' : 'text-ink-700'
                 }`}
               >
                 <span aria-hidden="true">{tab.icon}</span>
-                <span className="leading-none">{tab.label}</span>
+                <span>{tab.label}</span>
               </Link>
             </li>
           )
@@ -151,12 +137,7 @@ function JourneyIcon() {
 function UpdatesIcon() {
   return (
     <svg viewBox="0 0 20 20" width="20" height="20" fill="none" className="shrink-0">
-      <path
-        d="M5 3.5h7l3 3v10H5z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
+      <path d="M5 3.5h7l3 3v10H5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
       <path d="M12 3.5v3h3" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
       <path d="M7.5 10h5M7.5 13h5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>

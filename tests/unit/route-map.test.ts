@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { RouteMap } from '../../src/components/route-map'
+import { RouteField } from '../../src/components/route-map'
 import { RouteRibbon } from '../../src/components/route-ribbon'
 import { JourneyStepStatus, RouteLifecycleState, RouteMechanism, StepCategory, StudyLevel } from '../../src/domain/enums'
 import { en } from '../../src/i18n/dictionaries/en'
@@ -46,20 +46,19 @@ const route: RouteSummary = {
 }
 
 describe('the route wayfinding surface', () => {
-  it('uses the provided route endpoints and keeps the existing generic renderer', () => {
-    const html = renderToStaticMarkup(createElement(RouteMap, { route, dictionary: en }))
-    expect(html).toContain('BD')
-    expect(html).toContain('DE')
+  it('draws the overview and the road from the one graph it is given', () => {
+    const html = renderToStaticMarkup(createElement(RouteField, { graph: route.graph, dictionary: en }))
     expect(html).toContain('Prepare your documents')
-    expect(html).toContain(en.route.mapGuide)
-    expect(html).toContain('<svg')
+    expect(html).toContain('data-route-visual="ribbon"')
+    expect(html).toContain('data-route-visual="road"')
+    expect(html).toContain(en.field.zoomIn)
     expect(html).not.toContain(en.flyWindow.label)
   })
 
   it('keeps selected stations as real deep links without introducing a form or script', () => {
-    const href = '/en/routes/presentation-route?step=documents#route-step-info'
-    const html = renderToStaticMarkup(createElement(RouteMap, {
-      route,
+    const href = '/en/routes/presentation-route?step=documents'
+    const html = renderToStaticMarkup(createElement(RouteField, {
+      graph: route.graph,
       dictionary: en,
       selectedStepId: 'documents',
       stepHrefs: { documents: href },
@@ -71,17 +70,14 @@ describe('the route wayfinding surface', () => {
   })
 
   it('adds private progress only when explicitly supplied by the journey surface', () => {
-    const publicHtml = renderToStaticMarkup(createElement(RouteMap, { route, dictionary: en }))
-    const privateHtml = renderToStaticMarkup(createElement(RouteMap, {
-      route,
+    const publicHtml = renderToStaticMarkup(createElement(RouteField, { graph: route.graph, dictionary: en }))
+    const privateHtml = renderToStaticMarkup(createElement(RouteField, {
+      graph: route.graph,
       dictionary: en,
-      privateJourney: true,
       stepHrefs: { documents: '#journey-step-documents' },
       annotations: { progressByStep: { documents: JourneyStepStatus.completed } },
     }))
-    expect(publicHtml).not.toContain(en.journey.mapGuide)
     expect(publicHtml).not.toContain(en.journeyStepStatus.completed)
-    expect(privateHtml).toContain(en.journey.mapGuide)
     expect(privateHtml).toContain(en.journeyStepStatus.completed)
     expect(privateHtml).toContain('href="#journey-step-documents"')
   })
@@ -92,13 +88,16 @@ describe('the route wayfinding surface', () => {
       route: { ...route, mechanism, intake: 'Example intake' },
       dictionary: en,
       locale: 'en',
+      titled: true,
     }))
     expect(html).toContain(en.routeMechanism[mechanism])
     expect(html).toContain('Example intake')
-    expect(html).toContain(en.flyWindow.unknown)
+    // No timing recorded is said once, with no invented window or duration beside it.
+    expect(html.split(en.route.timingUnknown)).toHaveLength(2)
+    expect(html).not.toContain('Est. fly window')
     expect(html).toContain('href="/en/routes/presentation-route"')
 
-    const unknown = renderToStaticMarkup(createElement(RouteRibbon, { route, dictionary: en, locale: 'en' }))
+    const unknown = renderToStaticMarkup(createElement(RouteRibbon, { route, dictionary: en, locale: 'en', titled: true }))
     expect(unknown).not.toContain(en.routeMechanism[mechanism])
     expect(unknown).not.toContain('Example intake')
   })

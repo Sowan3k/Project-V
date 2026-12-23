@@ -184,7 +184,7 @@ test.describe('change propagation', () => {
     await page.goto(`/en/routes/${route.slug}/changes`)
 
     // FR-28 — the route's changes are a tab on the route, and the route is still here.
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    await expect(page.locator('[data-route-bar]')).toContainText(
       'Test route for change propagation',
     )
     await expect(page.getByRole('link', { name: /^changes$/i })).toHaveAttribute(
@@ -196,10 +196,10 @@ test.describe('change propagation', () => {
     await expect(page.getByText(/your completed steps, dates, tasks and notes are exactly/i)).toBeVisible()
 
     // FR-77 — scale AND location.
-    await expect(page.getByText(/1 step added/i).first()).toBeVisible()
+    await expect(page.getByText(/1 stage added/i).first()).toBeVisible()
 
-    // The location, asserted as one row rather than three loose strings: the added step, the
-    // gap opposite it, and the mark, all on the same line of the comparison.
+    // The location, asserted as one row rather than three loose strings: the added step, where
+    // it was before, and the mark, all on the same line of the comparison.
     //
     // Scoped to the row deliberately. A bare `getByText('APS certificate')` matches the road's
     // own `<title>` first — which is the renderer having correctly drawn the new step, but is
@@ -207,13 +207,20 @@ test.describe('change propagation', () => {
     // (Test.md §17, and again here).
     const addedRow = page.locator('li').filter({ hasText: 'APS certificate' }).first()
     await expect(addedRow).toBeVisible()
-    await expect(addedRow.getByText(/was not part of the route then/i)).toBeVisible()
+    await expect(addedRow.getByText(/not on the route/i)).toBeVisible()
     await expect(addedRow.getByText(/^added$/i)).toBeVisible()
 
     // §14.2 — the comparison is against the day they started following.
-    await expect(page.getByText(/the route when you started/i).first()).toBeVisible()
+    const today = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(
+      new Date(),
+    )
+    await expect(page.getByText(`The route on ${today}`).first()).toBeAttached()
 
-    // Invariant 24 — two roads, both from the generic renderer. Same component, twice.
+    // Invariant 24 — two roads, both from the generic renderer. A phone folds each one away.
+    for (const fold of [`The route on ${today}`, 'The route now']) {
+      const summary = page.locator('summary', { hasText: fold })
+      if (await summary.isVisible()) await summary.click()
+    }
     expect(await page.getByRole('img').count()).toBeGreaterThanOrEqual(2)
 
     // BR-26, §41.3 — the change on the finished step reads as context, not invalidation.
@@ -228,13 +235,14 @@ test.describe('change propagation', () => {
 
     // The announcement's own before/after, reconstructed from the revision it names rather
     // than from any timestamp.
-    const exact = page.getByText(/exactly what this change did/i).first()
-    await expect(exact).toBeVisible()
-    await exact.click()
-    await expect(page.getByText(/not from dates/i).first()).toBeVisible()
+    const linked = page.locator('li').filter({ hasText: 'APS certificate now required' })
+    await linked.locator('summary', { hasText: 'What this changed' }).click()
+    await expect(linked.getByText(/^added$/i)).toBeVisible()
 
-    // The change with no linked edit says so rather than showing an invented comparison.
-    await expect(page.getByText(/not linked to a specific edit/i).first()).toBeVisible()
+    // The change with no linked edit offers no comparison rather than an invented one.
+    const unlinked = page.locator('li').filter({ hasText: 'Certified copies wording clarified' })
+    await expect(unlinked).toBeVisible()
+    await expect(unlinked.locator('summary')).toHaveCount(0)
 
     // And nothing anywhere claims their progress is now wrong.
     const body = (await page.locator('body').innerText()).toLowerCase()
@@ -352,15 +360,19 @@ test.describe('change propagation', () => {
     // §31.4 — it overlaps their own planned date, so it is a caution rather than a notice.
     await expect(card.getByText(/overlaps the date you planned for this step/i)).toBeVisible()
 
-    // BR-27, said on the card: this is not a route change.
+    // BR-27, said once over the list: this is not a route change.
     await expect(
-      card.getByText(/this is a temporary condition, not a change to the route/i),
+      page.getByText(/these expire on their own. the route itself does not change/i),
     ).toBeVisible()
 
     // Invariant 19 — the road itself is untouched. Same three steps, same labels, read from
-    // the rendered road's accessible titles rather than by visible-text matching.
+    // the accessible names of the rendered road's stations rather than by visible-text matching.
     await page.goto(`/en/routes/${route.slug}`)
-    const roadTitles = await page.locator('svg[data-route-visual="road"]:visible').locator('title').allTextContents()
+    const stations = page.locator('svg[data-route-visual="road"]:visible a.route-station-link')
+    await expect(stations).toHaveCount(3)
+    const roadTitles = await stations.evaluateAll((links) =>
+      links.map((link) => link.getAttribute('aria-label') ?? ''),
+    )
     for (const label of ['Documents', 'Language test', 'Visa application']) {
       expect(roadTitles.some((title) => title.includes(label)), label).toBe(true)
     }
@@ -419,8 +431,8 @@ test.describe('change propagation', () => {
     await expect(page.getByText('Something changed on this route')).toBeVisible()
 
     // It never claims a journey they do not have.
-    await expect(page.getByText(/the route when you started/i)).toHaveCount(0)
-    await expect(page.getByText(/you started following this route/i)).toHaveCount(0)
+    await expect(page.getByText(/your completed steps, dates, tasks and notes/i)).toHaveCount(0)
+    await expect(page.getByText(/waiting on you|needs? a look/i)).toHaveCount(0)
     // Contribution is offered, gated on signing in — never hidden as if it did not exist.
     await expect(page.getByText(/sign in to record a change or a disruption/i)).toBeVisible()
 
@@ -445,6 +457,7 @@ test.describe('change propagation', () => {
     await page.goto(`/en/routes/${route.slug}/changes`)
 
     const marker = `strike-${randomUUID().slice(0, 8)}`
+    await page.locator('summary', { hasText: 'Record a temporary disruption' }).click()
     // Located by field name rather than by accessible name: a control's accessible name
     // includes its own content, so a filled input stops matching its label (Test.md §17).
     await page.locator('input[name="disruptionTitle"]').fill(`Embassy strike ${marker}`)

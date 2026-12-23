@@ -1,26 +1,30 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { ROUTE_MECHANISMS, STUDY_LEVELS } from '@/domain/enums'
-import { buttonClass } from '@/components/ui'
+import { FIELD_SCALES, RoutesField, type FieldScale } from '@/components/route-ribbon'
+import { buttonClass, inputClass, LinkButton } from '@/components/ui'
+import { Workspace } from '@/components/workspace'
+import { ROUTE_MECHANISMS, STEP_CATEGORIES, STUDY_LEVELS } from '@/domain/enums'
 import type { RouteMechanism, StudyLevel } from '@/domain/enums'
-import { GridRegion, PageCanvas, PageGrid } from '@/components/layout'
-import { CategoryLegend } from '@/components/category-legend'
-import { Chip, EmptyState, FormField, inputClass, LinkButton, Panel, Rail } from '@/components/ui'
 import { isLocale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries/en'
 import { getDictionary } from '@/i18n/get-dictionary'
-import { RouteRibbon } from '@/components/route-ribbon'
-import { availableFilters, searchRoutes, type RouteSearchFilters } from '@/server/routes/read'
+import { countryName } from '@/lib/country-name'
+import { CATEGORY_STYLE } from '@/renderer'
+import {
+  availableFilters,
+  searchRoutes,
+  type RouteSearchFilters,
+  type RouteSummary,
+} from '@/server/routes/read'
 
 /**
- * Route search — FR-01, FR-02, VR-12.
+ * Route search: a form that submits with GET and a field of routes on one time axis.
  *
- * A plain form that submits with GET, so results are server-rendered, deep-linkable,
- * shareable and work without JavaScript. Search is the first thing a visitor does and it
- * must never depend on a bundle loading (§8.1).
- *
- * Anonymous throughout: there is no session read anywhere in this file.
+ * Everything the reader can change is in the address, so a search can be shared and works with
+ * JavaScript off. There is no session read in this file. The query is awaited rather than
+ * streamed, because a streamed page never fills in without a script.
  */
 export const dynamic = 'force-dynamic'
 
@@ -29,16 +33,10 @@ type SearchParams = Record<string, string | string[] | undefined>
 const one = (value: string | string[] | undefined): string | undefined =>
   (Array.isArray(value) ? value[0] : value) || undefined
 
-/** The band's controls, from the one input style the design system owns (Phase 12E). */
-const SELECT = inputClass()
+/** Orders a reader can check for themselves on the page. Nothing here counts followers. */
+const SORTS = ['newest', 'shortest', 'longest', 'country'] as const
+type Sort = (typeof SORTS)[number]
 
-/**
- * A title of this page's own - Phase 12.
- *
- * Before Phase 12 every page in the application shared one title, so a reader with three
- * routes open had three identical tabs and a useless history. The layout supplies the
- * "<subject> - Vindeshi Express" template; this supplies the subject.
- */
 export async function generateMetadata({
   params,
 }: {
@@ -62,21 +60,21 @@ export default async function RouteSearchPage({
   const t = await getDictionary(locale)
   const query = await searchParams
 
-  const level = one(query.level)
-  const mechanism = one(query.mechanism)
+  const from = one(query.from)
+  const to = one(query.to)
+  const intake = one(query.intake)
+  const level = STUDY_LEVELS.find((value) => value === one(query.level))
+  const mechanism = ROUTE_MECHANISMS.find((value) => value === one(query.mechanism))
+  const scale = FIELD_SCALES.find((value) => value === one(query.scale)) ?? 'fit'
+  const sort = SORTS.find((value) => value === one(query.sort)) ?? 'newest'
 
   const filters: RouteSearchFilters = {
-    ...(one(query.from) ? { originCountry: one(query.from) } : {}),
-    ...(one(query.to) ? { destinationCountry: one(query.to) } : {}),
-    ...(level && (STUDY_LEVELS as readonly string[]).includes(level)
-      ? { studyLevel: level as StudyLevel }
-      : {}),
-    ...(one(query.intake) ? { intake: one(query.intake) } : {}),
-    ...(mechanism && (ROUTE_MECHANISMS as readonly string[]).includes(mechanism)
-      ? { mechanism: mechanism as RouteMechanism }
-      : {}),
+    ...(from ? { originCountry: from } : {}),
+    ...(to ? { destinationCountry: to } : {}),
+    ...(level ? { studyLevel: level } : {}),
+    ...(intake ? { intake } : {}),
+    ...(mechanism ? { mechanism } : {}),
   }
-
   const hasFilters = Object.keys(filters).length > 0
   const page = Number.parseInt(one(query.page) ?? '1', 10)
   const [results, options] = await Promise.all([
@@ -84,320 +82,322 @@ export default async function RouteSearchPage({
     availableFilters(),
   ])
 
-  /*
-    Defined once, placed twice — beside the results, or as a tile row beneath an empty one.
-    Written out here rather than duplicated into both branches so the two compositions cannot
-    say different things.
-  */
-  const railPanels = (
+  const views = (
     <>
-      {/*
-        The key to the thing the reader is looking at. Every ribbon on this page is six
-        categories in journey order, each an icon in its own colour, and nothing said what any
-        of them meant — information present and unreadable.
-      */}
-      <Rail title={t.search.legendTitle} level={2}>
-        <p className="mb-3 text-meta leading-5 text-ink-500">{t.search.legendLede}</p>
-        <CategoryLegend dictionary={t} />
-      </Rail>
-
-      {/* VR-03's rail carries "New Here? … See How It Works". It pointed at nothing until
-          Phase 12J. This is the moment a reader is most likely to be confused: looking at six
-          coloured bands for the first time. */}
-      <Rail title={t.howItWorks.newHereTitle} level={2}>
-        <p className="text-meta leading-5 text-ink-700">{t.howItWorks.newHereBody}</p>
-        <div className="mt-3">
-          <LinkButton href={`/${locale}/how-it-works`} tone="secondary">
-            {t.nav.howItWorks}
-          </LinkButton>
-        </div>
-      </Rail>
-
-      {/* FR-13, where a student actually notices the gap: at the moment their own route is
-          not in the results. */}
-      <Rail title={t.search.missingTitle} level={2}>
-        <p className="text-meta leading-5 text-ink-700">{t.search.missingLede}</p>
-        <div className="mt-3">
-          <LinkButton href={`/${locale}/routes/new`} tone="secondary">
-            {t.contribute.createRoute}
-          </LinkButton>
-        </div>
-      </Rail>
+      <Choices
+        label={results.pageCount > 1 ? t.search.sortPageLabel : t.search.sortLabel}
+        current={sort}
+        choices={SORTS.map((value) => ({
+          value,
+          label: t.search.sort[value],
+          href: hrefWith(query, { sort: value === 'newest' ? null : value }),
+        }))}
+      />
+      <Choices
+        label={t.search.scaleLabel}
+        current={scale}
+        choices={FIELD_SCALES.map((value) => ({
+          value,
+          label: t.search.scale[value],
+          href: hrefWith(query, { scale: value === 'fit' ? null : value }),
+        }))}
+      />
     </>
   )
+  const empty = results.routes.length === 0
 
   return (
-    <PageCanvas className="py-10">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div>
-          <h1 className="text-title font-semibold tracking-tight text-ink-900">{t.search.title}</h1>
-          <p className="mt-2 text-sm text-ink-700">{t.search.lede}</p>
-        </div>
-        {/* VR-12 leads with these three promises beside the heading. They are the product's
-            actual guarantees rather than marketing: free (§28), community-maintained (§16),
-            and no document upload (invariant 6, §24.1). */}
-        <ul className="flex flex-wrap gap-2">
-          <li>
-            <Chip>{t.principles.free}</Chip>
-          </li>
-          <li>
-            <Chip>{t.principles.communityMaintained}</Chip>
-          </li>
-          <li>
-            <Chip>{t.principles.noDocumentUpload}</Chip>
-          </li>
-        </ul>
-      </div>
-
-      {/*
-        VR-12's filter band — Phase 12H.
-
-        ───────────────────────────────────────────────────────────────────────────────────
-        **The filters were a left column, and it was the single worst use of space in the
-        product.** Four selects and a button occupy about 270 vertical pixels. They sat in a
-        four-of-twelve column beside a results list nearly four thousand pixels tall — so for
-        roughly 3,600 pixels of scrolling, a third of the page width was blank. On a 1440px
-        screen that is a strip of nothing about 220 pixels wide and eleven screens long.
-
-        VR-12 draws them as a horizontal band above the results: From, Destination, Study
-        Level, Intake, and the button, on one row. That is better on every count. The filters
-        are read once and then scrolled past, which is what a band is for and what a rail is
-        not; the results get the full canvas, so a ribbon has the width it was designed for;
-        and the first screen shows three or four routes instead of one and a half.
-      */}
-      <Panel as="section" tone="sunken" className="mt-6">
-        <h2 className="sr-only">{t.search.filtersLabel}</h2>
-        <form method="get" className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <FormField label={t.search.origin}>
-            <select name="from" defaultValue={one(query.from) ?? ''} className={SELECT}>
-              <option value="">{t.search.any}</option>
-              {options.origins.map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label={t.search.destination}>
-            <select name="to" defaultValue={one(query.to) ?? ''} className={SELECT}>
-              <option value="">{t.search.any}</option>
-              {options.destinations.map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label={t.search.studyLevel}>
-            <select name="level" defaultValue={level ?? ''} className={SELECT}>
-              <option value="">{t.search.any}</option>
-              {STUDY_LEVELS.map((value) => (
-                <option key={value} value={value}>
-                  {t.studyLevel[value]}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label={t.search.mechanism}>
-            <select name="mechanism" defaultValue={mechanism ?? ''} className={SELECT}>
-              <option value="">{t.search.any}</option>
-              {ROUTE_MECHANISMS.map((value) => (
-                <option key={value} value={value}>
-                  {t.routeMechanism[value]}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <div className="flex items-center gap-3">
-            <button type="submit" className={buttonClass()}>
-              {t.search.submit}
-            </button>
-            {hasFilters ? (
-              <a href={`/${locale}/routes`} className="text-sm text-brand-700 hover:underline">
-                {t.search.reset}
-              </a>
-            ) : null}
-          </div>
-        </form>
-      </Panel>
-
-      {/*
-        Results in a column tuned for a ribbon, and a rail that is not empty — Phase 12H.
-
-        ───────────────────────────────────────────────────────────────────────────────────
-        **Why the results are not full-width now that the filters have left the side.**
-
-        Giving them the whole canvas was tried and measured, and it made the page *taller* —
-        3,917px to 4,364px. A ribbon is an SVG with a viewBox and `w-full`, so it scales to its
-        container in both dimensions: widening the column from 826px to 1,280px scaled every
-        band by 1.55×, and a route with parallel stages, whose ribbon carries lane gaps, grew
-        by two hundred pixels. More width bought more height, which is the opposite of the
-        point. `RIBBON.fitWidth` is 680 and tuned for this column; the honest fix is to keep
-        the column it was tuned for rather than to blow the drawing up and call it density.
-
-        So the width the filters gave back goes to a rail instead, which is what VR-12 does
-        with that side of the page anyway.
-      */}
-      {/*
-        Two compositions, chosen by whether there is anything to show — Phase 12M.
-
-        ─────────────────────────────────────────────────────────────────────────────────────
-        **The owner caught this on production**: an empty results column beside a rail about a
-        thousand pixels tall, and most of a screen of nothing between them. It is the failure
-        Phase 12H already named — *a rail can become the problem it solved* — appearing in the
-        case 12H never looked at, because the fixture branch always had results and production
-        has none.
-
-        A grid row is as tall as its tallest child. When the body is an empty state and the rail
-        is three panels, the rail sets the height and the body cannot fill it. No amount of
-        tuning the columns fixes that; the columns are wrong.
-
-        So the same three panels **move** rather than shrink: beside the results when there are
-        results, and a row of tiles beneath the empty state when there are none. That is the
-        owner's own suggestion — components as tiles that take different positions at different
-        sizes — applied to the axis that was actually broken, which turned out to be *how much
-        content there is* rather than how wide the screen is.
-      */}
-      {results.total === 0 ? (
-        <div className="mt-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <p className="text-sm text-ink-500" role="status">
-              {t.search.resultCount(results.total)}
+    <Workspace
+      sheet
+      bar={
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-section font-semibold text-ink-900">{t.search.title}</h1>
+            <p className="text-meta text-ink-500" role="status">
+              {empty ? null : t.search.resultCount(results.total)}
             </p>
           </div>
-
-          <SearchResults
-            results={results}
-            hasFilters={hasFilters}
-            locale={locale}
+          <div className="ml-auto xl:order-last">
+            <LinkButton href={`/${locale}/routes/new`} tone="secondary" className="md:min-h-9 md:py-1 md:text-meta">
+              {t.contribute.createRoute}
+            </LinkButton>
+          </div>
+          <Filters
+            values={{ from, to, level, mechanism }}
+            kept={{ scale: scale === 'fit' ? undefined : scale, sort: sort === 'newest' ? undefined : sort }}
+            origins={options.origins}
+            destinations={options.destinations}
+            clearHref={hasFilters ? hrefWith(query, { from: null, to: null, level: null, mechanism: null, intake: null, page: null }) : null}
             dictionary={t}
-            query={query}
+            views={empty ? null : views}
           />
-
-          {/* The rail's panels, as tiles. Three across on a desktop, two on a tablet, stacked
-              on a phone — and each one is more useful here than it was in a column, because a
-              reader looking at an empty result page is exactly who needs them. */}
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{railPanels}</div>
         </div>
+      }
+    >
+      {empty ? (
+        <Empty filters={filters} query={query} dictionary={t} />
       ) : (
-        <PageGrid className="mt-6">
-          <GridRegion span={8} tablet={4}>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <p className="text-sm text-ink-500" role="status">
-                {t.search.resultCount(results.total)}
-                {results.pageCount > 1 ? (
-                  <span className="text-ink-500">
-                    {' · '}
-                    {t.search.pageOf(results.page, results.pageCount)}
-                  </span>
-                ) : null}
-              </p>
-            </div>
-
-            <SearchResults
-              results={results}
-              hasFilters={hasFilters}
-              locale={locale}
-              dictionary={t}
-              query={query}
-            />
-          </GridRegion>
-
-          <GridRegion span={4} tablet={2}>
-            <div className="space-y-3 lg:sticky lg:top-6">{railPanels}</div>
-          </GridRegion>
-        </PageGrid>
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-hairline px-5 py-2 sm:px-8 lg:px-10">
+            <StageKey dictionary={t} />
+            <div className="hidden flex-wrap items-center gap-x-6 gap-y-2 md:flex">{views}</div>
+          </div>
+          <RoutesField routes={inOrder(results.routes, sort)} scale={scale} dictionary={t} locale={locale} />
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-hairline px-5 py-2 sm:px-8 lg:px-10">
+            <p className="text-meta text-ink-500">{t.search.flyWindowCaveat}</p>
+            <Pagination results={results} query={query} dictionary={t} />
+          </div>
+        </>
       )}
-    </PageCanvas>
+    </Workspace>
+  )
+}
+
+/** The same address with some parameters changed, so a choice never drops another one. */
+function hrefWith(query: SearchParams, changes: Record<string, string | null>): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    const single = one(value)
+    if (single && !(key in changes)) params.set(key, single)
+  }
+  for (const [key, value] of Object.entries(changes)) if (value !== null) params.set(key, value)
+  return `?${params.toString()}`
+}
+
+/**
+ * Orders the rows on this page. The search itself stays newest first and pages by that, so the
+ * control names the page whenever there is more than one. Routes with no timing go last.
+ */
+function inOrder(routes: readonly RouteSummary[], sort: Sort): readonly RouteSummary[] {
+  if (sort === 'newest') return routes
+  const days = (route: RouteSummary) => route.flyWindow?.estimatedDays
+  return [...routes].sort((a, b) => {
+    if (sort === 'country') {
+      return countryName(a.destinationCountry).localeCompare(countryName(b.destinationCountry))
+    }
+    const [x, y] = [days(a), days(b)]
+    if (x === undefined || y === undefined) return (x === undefined ? 1 : 0) - (y === undefined ? 1 : 0)
+    return sort === 'shortest' ? x - y : y - x
+  })
+}
+
+/** One question with a few answers, each a link. */
+function Choices<Value extends FieldScale | Sort>({
+  label,
+  current,
+  choices,
+}: {
+  label: string
+  current: Value
+  choices: readonly { value: Value; label: string; href: string }[]
+}) {
+  return (
+    <nav aria-label={label} className="flex flex-wrap items-center gap-x-2 text-meta">
+      <span className="text-ink-500">{label}</span>
+      {choices.map((choice) => (
+        <Link
+          key={choice.value}
+          href={choice.href}
+          aria-current={choice.value === current ? 'true' : undefined}
+          className={`vx-press inline-flex min-h-11 items-center rounded-control px-2 md:min-h-8 ${
+            choice.value === current
+              ? 'bg-brand-50 font-semibold text-brand-900'
+              : 'text-ink-700 hover:bg-surface-muted hover:text-ink-900'
+          }`}
+        >
+          {choice.label}
+        </Link>
+      ))}
+    </nav>
   )
 }
 
 /**
- * The results.
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **Phase 12 tried two loading states here and removed both. The reasons are worth keeping,
- * because each looked obviously right until it was tested.**
- *
- * A segment-level `loading.tsx` went first. Under `[locale]` it replaces everything inside
- * the layout — including the persistent route header and tabs that CLAUDE.md §7.1 exists to
- * keep on screen — so every tab click would have blanked the route a reader was looking at.
- *
- * A Suspense boundary around just these results replaced it, and looked like the correct
- * pattern: the filters paint immediately and the ribbons stream in underneath. **It broke
- * the platform for anybody without JavaScript**, and the Phase 5 spec that exists to protect
- * that caught it. React streams the fallback first and swaps in the real markup with an
- * inline script; with no script, the swap never happens and the reader is left looking at a
- * skeleton for ever.
- *
- * Search is the first thing a visitor does, on a phone browser, often on a poor connection
- * (CLAUDE.md §7). Working without JavaScript is worth more than a shimmer, so the query is
- * awaited and the page renders complete. There is no loading state on this page, and that is
- * the decision rather than an omission.
+ * The filters, twice: one row from `md`, and on a phone From and To with the rest folded away.
+ * CSS shows one form, so only one is ever submitted.
  */
-function SearchResults({
-  results,
-  hasFilters,
-  locale,
+function Filters({
+  values,
+  kept,
+  origins,
+  destinations,
+  clearHref,
   dictionary: t,
-  query,
+  views,
 }: {
-  results: Awaited<ReturnType<typeof searchRoutes>>
-  hasFilters: boolean
-  locale: string
+  values: { from?: string; to?: string; level?: StudyLevel; mechanism?: RouteMechanism }
+  /** Choices that are not filters and have to survive a new search. */
+  kept: Record<string, string | undefined>
+  origins: readonly string[]
+  destinations: readonly string[]
+  clearHref: string | null
   dictionary: Dictionary
-  query: SearchParams
+  views: React.ReactNode
 }) {
-  if (results.routes.length === 0) {
-    return (
-      <div className="mt-3">
-        {/* An empty platform is the first risk in §45. Saying so plainly is better than an
-            apologetic error, and far better than inventing routes to look populated. */}
-        <EmptyState
-          title={t.search.emptyTitle}
-          body={hasFilters ? t.search.emptyBody : t.search.emptyBodyNoFilters}
-          action={
-            <LinkButton href={`/${locale}/routes/new`} tone="secondary">
-              {t.contribute.createRoute}
-            </LinkButton>
-          }
-        />
-      </div>
-    )
+  // A country in the address that has no routes is still the one being searched for.
+  const countries = (codes: readonly string[], chosen?: string) =>
+    [...new Set(chosen === undefined ? codes : [...codes, chosen])]
+      .map((code) => ({ value: code, label: countryName(code) }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  const selects = {
+    from: { label: t.search.origin, value: values.from, options: countries(origins, values.from) },
+    to: { label: t.search.destination, value: values.to, options: countries(destinations, values.to) },
+    level: {
+      label: t.search.studyLevel,
+      value: values.level,
+      options: STUDY_LEVELS.map((value) => ({ value, label: t.studyLevel[value] })),
+    },
+    mechanism: {
+      label: t.search.mechanism,
+      value: values.mechanism,
+      options: ROUTE_MECHANISMS.map((value) => ({ value, label: t.routeMechanism[value] })),
+    },
   }
+  const select = (name: keyof typeof selects, wide: boolean) => (
+    <label
+      key={name}
+      className={wide ? `flex max-w-64 min-w-0 items-center gap-2 text-meta text-ink-500 ${name === 'from' || name === 'to' ? 'flex-[1.4]' : 'flex-1'}` : 'block text-meta font-medium text-ink-900'}
+    >
+      {selects[name].label}
+      <select
+        name={name}
+        defaultValue={selects[name].value ?? ''}
+        className={inputClass(wide ? 'compact' : 'default', wide ? 'mt-0 min-w-0 text-meta' : '')}
+      >
+        <option value="">{t.search.any}</option>
+        {selects[name].options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+  const hidden = Object.entries(kept).map(([name, value]) =>
+    value === undefined ? null : <input key={name} type="hidden" name={name} value={value} />,
+  )
+  const clear = (className: string) =>
+    clearHref === null ? null : (
+      <Link href={clearHref} className={`inline-flex items-center text-meta text-brand-700 hover:underline ${className}`}>
+        {t.search.reset}
+      </Link>
+    )
 
   return (
     <>
-      <ul className="mt-3 space-y-3">
-        {results.routes.map((route) => (
-          <RouteRibbon key={route.id} route={route} dictionary={t} locale={locale} />
-        ))}
-      </ul>
-      <Pagination results={results} query={query} dictionary={t} />
+      <form method="get" aria-label={t.search.filtersLabel} className="hidden w-full items-center gap-3 md:flex lg:gap-4 xl:w-auto xl:flex-1">
+        {(['from', 'to', 'level', 'mechanism'] as const).map((name) => select(name, true))}
+        {hidden}
+        <button type="submit" className={`vx-press ${buttonClass('primary', { size: 'compact' })}`}>
+          {t.search.submit}
+        </button>
+        {clear('min-h-9')}
+      </form>
+
+      <form method="get" aria-label={t.search.filtersLabel} className="grid w-full grid-cols-2 gap-x-3 gap-y-3 md:hidden">
+        {select('from', false)}
+        {select('to', false)}
+        {hidden}
+        <div className="col-span-2 flex items-start gap-3">
+          <details className="group/more min-w-0 flex-1" open={values.level !== undefined || values.mechanism !== undefined}>
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-meta font-medium text-brand-700">
+              <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" className="transition-transform group-open/more:rotate-90">
+                <path d="m4 2.5 4 3.5-4 3.5" />
+              </svg>
+              {t.search.moreFilters}
+            </summary>
+            <div className="grid gap-3 pb-2">
+              {select('level', false)}
+              {select('mechanism', false)}
+              {views}
+            </div>
+          </details>
+          {clear('min-h-11')}
+          <button type="submit" className={`vx-press ${buttonClass()}`}>
+            {t.search.submit}
+          </button>
+        </div>
+      </form>
     </>
   )
 }
 
-/**
- * Page links — Phase 12D.
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **Plain links, not a control.** Every page is a real URL that can be bookmarked, shared,
- * opened in a new tab and reached with JavaScript disabled — the same rule as `?step=` on a
- * route (§7.1, Phase 5). A "load more" button would be none of those things and would need a
- * client component, which the read path does not have.
- *
- * The existing filters are carried across rather than rebuilt, so paging never silently
- * widens a search. That is a real failure mode: a reader who filtered to Germany and clicked
- * page 2 into an unfiltered list would have no way of knowing their filter had gone.
- *
- * First and last are offered as well as previous and next, because with a page count in the
- * dozens "back to the start" is otherwise a dozen clicks.
- */
+/** What each colour is, on one line, with the same icons the bands carry. */
+function StageKey({ dictionary: t }: { dictionary: Dictionary }) {
+  return (
+    <ul aria-label={t.search.keyLabel} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {STEP_CATEGORIES.map((category) => (
+        <li key={category} className="flex items-center gap-1.5 text-meta text-ink-700">
+          <span
+            aria-hidden="true"
+            className="flex size-5 items-center justify-center rounded-xs"
+            style={{ backgroundColor: CATEGORY_STYLE[category].line }}
+          >
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d={CATEGORY_STYLE[category].icon} />
+            </svg>
+          </span>
+          {t.stepCategoryShort[category]}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Says which filters matched nothing, and which one to take off to see routes again. */
+async function Empty({
+  filters,
+  query,
+  dictionary: t,
+}: {
+  filters: RouteSearchFilters
+  query: SearchParams
+  dictionary: Dictionary
+}) {
+  // Keyed by address parameter. `rest` is the same search with that one filter taken off.
+  const { originCountry, destinationCountry, studyLevel, intake, mechanism } = filters
+  const active = Object.entries({
+    from: { label: t.search.origin, name: originCountry && countryName(originCountry), rest: { ...filters, originCountry: undefined } },
+    to: { label: t.search.destination, name: destinationCountry && countryName(destinationCountry), rest: { ...filters, destinationCountry: undefined } },
+    level: { label: t.search.studyLevel, name: studyLevel && t.studyLevel[studyLevel], rest: { ...filters, studyLevel: undefined } },
+    mechanism: { label: t.search.mechanism, name: mechanism && t.routeMechanism[mechanism], rest: { ...filters, mechanism: undefined } },
+    intake: { label: t.search.intake, name: intake, rest: { ...filters, intake: undefined } },
+  }).flatMap(([param, { label, name, rest }]) => (name === undefined ? [] : [{ param, label, name, rest }]))
+  // One query per active filter, five at most, and only when a search found nothing.
+  const without = await Promise.all(
+    active.map(async ({ param, name, rest }) => ({ param, name, total: (await searchRoutes(rest)).total })),
+  )
+  const useful = without.filter(({ total }) => total > 0)
+
+  return (
+    <div className="px-5 py-12 sm:px-8 lg:px-10">
+      <h2 className="text-panel font-semibold text-ink-900">
+        {active.length === 0 ? t.search.emptyTitleNoFilters : t.search.emptyTitle}
+      </h2>
+      {active.length === 0 ? null : (
+        <>
+          <p className="mt-2 text-body text-ink-700">
+            {active.map(({ label, name }) => `${label}: ${name}`).join(' · ')}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {useful.map(({ param, name, total }) => (
+              <LinkButton key={param} href={hrefWith(query, { [param]: null, page: null })} tone="secondary">
+                {t.search.withoutFilter(name, t.search.resultCount(total))}
+              </LinkButton>
+            ))}
+            {useful.length > 0 ? null : (
+              <LinkButton href="?" tone="secondary">
+                {t.search.showAll}
+              </LinkButton>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Page links. Every page is an address, and each one keeps the filters, sort and scale. */
 function Pagination({
   results,
   query,
@@ -407,53 +407,23 @@ function Pagination({
   query: SearchParams
   dictionary: Dictionary
 }) {
-  if (results.pageCount <= 1) return null
-
-  const href = (page: number): string => {
-    const params = new URLSearchParams()
-    for (const [key, value] of Object.entries(query)) {
-      if (key === 'page') continue
-      const single = Array.isArray(value) ? value[0] : value
-      if (single) params.set(key, single)
-    }
-    if (page > 1) params.set('page', String(page))
-    const search = params.toString()
-    return search === '' ? '?' : `?${search}`
-  }
-
-  const first = results.page > 1
-  const last = results.page < results.pageCount
-
-  return (
-    <nav
-      aria-label={t.search.pagination}
-      className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-5"
+  const { page, pageCount } = results
+  if (pageCount <= 1) return null
+  const link = (to: number, label: string) => (
+    <Link
+      href={hrefWith(query, { page: to === 1 ? null : String(to) })}
+      className="vx-press inline-flex min-h-11 items-center rounded-control px-2 font-medium text-brand-700 hover:bg-surface-muted md:min-h-8"
     >
-      <div className="flex items-center gap-2">
-        {first ? (
-          <>
-            <LinkButton href={href(1)} tone="secondary">
-              {t.search.firstPage}
-            </LinkButton>
-            <LinkButton href={href(results.page - 1)} tone="secondary">
-              {t.search.previousPage}
-            </LinkButton>
-          </>
-        ) : null}
-      </div>
-      <p className="text-meta text-ink-500">{t.search.pageOf(results.page, results.pageCount)}</p>
-      <div className="flex items-center gap-2">
-        {last ? (
-          <>
-            <LinkButton href={href(results.page + 1)} tone="secondary">
-              {t.search.nextPage}
-            </LinkButton>
-            <LinkButton href={href(results.pageCount)} tone="secondary">
-              {t.search.lastPage}
-            </LinkButton>
-          </>
-        ) : null}
-      </div>
+      {label}
+    </Link>
+  )
+  return (
+    <nav aria-label={t.search.pagination} className="flex flex-wrap items-center gap-x-2 text-meta">
+      {page > 1 ? link(1, t.search.firstPage) : null}
+      {page > 1 ? link(page - 1, t.search.previousPage) : null}
+      <span className="px-1 text-ink-700">{t.search.pageOf(page, pageCount)}</span>
+      {page < pageCount ? link(page + 1, t.search.nextPage) : null}
+      {page < pageCount ? link(pageCount, t.search.lastPage) : null}
     </nav>
   )
 }

@@ -158,27 +158,32 @@ describe('25 — ribbon and road derive from one layout pass', () => {
     }
   })
 
-  it('the ribbon never wraps, however long the route', () => {
+  it('the ribbon stays one band of one height, however long the route', () => {
     const graph = FIXTURES['F9 large20']
     expect(graph).toBeDefined()
-    expect(layout(graph as RouteGraph, RIBBON).rowCount).toBe(1)
+    expect(layout(graph as RouteGraph, RIBBON).height).toBe(RIBBON.band)
   })
 
-  it('the road wraps once a route outgrows a row (VR-04)', () => {
-    const graph = FIXTURES['F8 wrapping15']
-    expect(graph).toBeDefined()
-    expect(layout(graph as RouteGraph, ROAD).rowCount).toBeGreaterThan(1)
+  it('the road runs on in its own direction instead of wrapping', () => {
+    const graph = FIXTURES['F8 wrapping15'] as RouteGraph
+    const across = layout(graph, ROAD).nodes
+    expect(new Set(across.map((n) => n.station.y)).size).toBe(1)
+    expect(across.map((n) => n.station.x)).toEqual([...across.map((n) => n.station.x)].sort((x, y) => x - y))
+    const down = layout(graph, ROAD_NARROW).nodes
+    expect(new Set(down.map((n) => n.station.x)).size).toBe(1)
+    expect(down.map((n) => n.station.y)).toEqual([...down.map((n) => n.station.y)].sort((x, y) => x - y))
   })
 })
 
 describe('24 — structural equivalence across destinations', () => {
-  /** Same shape, different ids, labels and categories. Geometry must be identical. */
+  /** Same shape, different ids, words and categories. Geometry must be identical. The words keep
+   * their length, because a longer name really does need more room. */
   function twin(graph: RouteGraph): RouteGraph {
     return {
       steps: graph.steps.map((s) => ({
         ...s,
         id: `twin-${s.id}`,
-        label: `Ganz anderer ${s.label}`,
+        label: s.label.replace('Step', 'Etwa'),
         category: StepCategory.immigration_visa,
       })),
       edges: graph.edges.map((e) => ({
@@ -196,7 +201,6 @@ describe('24 — structural equivalence across destinations', () => {
 
     expect(b.width).toBe(a.width)
     expect(b.height).toBe(a.height)
-    expect(b.rowCount).toBe(a.rowCount)
 
     // Positions only. If any destination-, id- or label-specific logic existed, this fails.
     const geometry = (l: typeof a) =>
@@ -334,8 +338,8 @@ describe('the hard shapes produce the structure they claim', () => {
 
   it('has no upper limit on step count', () => {
     // "3-20 steps" in Phases.md is the range the plan expected, not a cap the renderer
-    // imposes. Nothing in the layout bounds it: the road adds rows and the ribbon grows
-    // wider. Verified here rather than assumed, because a route that silently broke at
+    // imposes. Nothing in the layout bounds it: the road runs longer and the ribbon keeps
+    // every stage visible. Verified here rather than assumed, because a route that silently broke at
     // step 21 would be discovered by a contributor, not by us.
     for (const count of [21, 30, 60, 100]) {
       const steps = Array.from({ length: count }, (_, i) =>
@@ -359,109 +363,81 @@ describe('the hard shapes produce the structure they claim', () => {
       }
 
       // The ribbon stays one line however long the route, which is what makes it a ribbon.
-      expect(layout(graph, RIBBON).rowCount).toBe(1)
+      expect(layout(graph, RIBBON).height).toBe(RIBBON.band)
     }
   })
 
   /**
-   * **Short ribbons fill their row; long ribbons retain readable stage widths.**
-   *
-   * `fitWidth` exists so a ribbon fills its row in a list of search results. If a one-step
-   * route drew narrower than its row, the list would look ragged. Once the stage-label floor
-   * exceeds that target, the Ribbon must grow into its local scroller instead of squeezing
-   * labels into unreadable symbols. The original one-rank normalisation proof remains.
-   *
-   * This is a regression test for a real defect: `gaps` was clamped to a minimum of 1 while
-   * the width formula still added `0 · columnWidth` for a single-rank route, so the two
-   * disagreed and a one-rank ribbon came out **474 units instead of 960** — half width.
-   * Every fixture with two or more ranks was correct, which is exactly why it survived, and
-   * whether the browser test caught it depended on which route happened to be newest.
+   * The ribbon is true to time. A single wait of 27 months used to be drawn the same width as
+   * a two-week form, so the band hid the one thing about a route a student most needs to see.
    */
-  it('fills the target width without violating the readable stage-label floor', () => {
-    const make = (ranks: number): RouteGraph => {
-      const steps = Array.from({ length: ranks }, (_, i) => ({
-        id: `s${i}`,
-        label: `Step ${i}`,
-        category: StepCategory.documents_preparation,
-        archived: false,
-        earliestStartOffsetDays: null,
-        typicalDurationDays: null,
-      }))
-      return {
-        steps,
-        edges: steps.slice(1).map((step, i) => ({
-          id: `e${i}`,
-          fromStepId: steps[i]?.id ?? '',
-          toStepId: step.id,
-          kind: StepEdgeKind.sequential,
-          archived: false,
-        })),
-      }
+  it('draws a stage as long as it takes', () => {
+    const graph: RouteGraph = {
+      steps: [
+        step('a', { typicalDurationDays: 30 }),
+        step('wait', { earliestStartOffsetDays: 30, typicalDurationDays: 300 }),
+      ],
+      edges: [edge('e', 'a', 'wait')],
     }
-
-    for (const density of [RIBBON, RIBBON_NARROW]) {
-      for (const ranks of [1, 2, 3, 5, 12, 20]) {
-        const graph = make(ranks)
-        const frame = layout(graph, density)
-        const minimumShape = layout(graph, { ...density, fitWidth: undefined })
-        expect(Math.round(frame.width), `${ranks} ranks, ${density.fitWidth}px target`).toBe(
-          Math.round(Math.max(density.fitWidth ?? 0, minimumShape.width)),
-        )
-        /**
-         * A stage must stay wide enough to read as a stage. **The floor was 132, sized for
-         * the three-line labels the ribbon used to paint; the owner moved those to the road
-         * on 2026-09-06 and the band now carries one icon.** The floor moved with the thing
-         * it was measuring rather than being dropped — a stage narrower than its own mark is
-         * still the defect this guards, and the number would otherwise drift to whatever the
-         * width arithmetic happened to produce.
-         */
-        for (const node of frame.nodes) expect(node.width).toBeGreaterThanOrEqual(32)
-      }
-    }
-
-    // Concurrent steps are one rank with two lanes, and must normalise the same way.
-    const parallel = make(1)
-    expect(
-      Math.round(
-        layout(
-          { ...parallel, steps: [...parallel.steps, { ...parallel.steps[0]!, id: 'b' }] },
-          RIBBON,
-        ).width,
-      ),
-      'one rank, two lanes',
-    ).toBe(RIBBON.fitWidth)
+    const [a, wait] = layout(graph, RIBBON).nodes
+    expect((wait?.width ?? 0) / (a?.width ?? 1)).toBeCloseTo(10, 0)
+    expect((a?.width ?? 0) + (wait?.width ?? 0)).toBeCloseTo(RIBBON.width ?? 0, 0)
   })
 
-  it.each([ROAD, ROAD_NARROW])('expands only the row containing a branch fan', (density) => {
-    const branchIds = Array.from({ length: 5 }, (_, i) => `branch-${i}`)
-    const tailIds = Array.from({ length: 9 }, (_, i) => `tail-${i}`)
+  it('draws routes on a shared scale at their true relative lengths', () => {
+    const make = (days: number): RouteGraph => ({ steps: [step('a', { typicalDurationDays: days })], edges: [] })
+    const short = layout(make(100), RIBBON, 400).nodes[0]?.width ?? 0
+    const long = layout(make(400), RIBBON, 400).nodes[0]?.width ?? 0
+    expect(long / short).toBeCloseTo(4, 1)
+  })
+
+  it('keeps a one-day stage visible beside a wait of years', () => {
     const graph: RouteGraph = {
-      steps: ['start', ...branchIds, 'join', ...tailIds].map((id) => step(id)),
+      steps: [step('wait', { typicalDurationDays: 1200 }), step('fly', { earliestStartOffsetDays: 1200, typicalDurationDays: 1 })],
+      edges: [edge('e', 'wait', 'fly')],
+    }
+    for (const density of [RIBBON, RIBBON_NARROW]) {
+      expect(layout(graph, density).nodes[1]?.width).toBeGreaterThanOrEqual(4)
+    }
+  })
+
+  it.each([ROAD, ROAD_NARROW])('gives every branch of a fan its own track, and the stages after it one', (density) => {
+    const branches = Array.from({ length: 5 }, (_, i) => `branch-${i}`)
+    const graph: RouteGraph = {
+      steps: ['start', ...branches, 'join', 'tail'].map((id) => step(id)),
       edges: [
-        ...branchIds.map((id) => edge(`entry-${id}`, 'start', id)),
-        ...branchIds.map((id) => edge(`exit-${id}`, id, 'join', { kind: StepEdgeKind.rejoin })),
-        edge('start-tail', 'join', 'tail-0'),
-        ...tailIds.slice(1).map((id, i) => edge(`tail-edge-${i}`, `tail-${i}`, id)),
+        ...branches.map((id) => edge(`entry-${id}`, 'start', id)),
+        ...branches.map((id) => edge(`exit-${id}`, id, 'join', { kind: StepEdgeKind.rejoin })),
+        edge('tail-edge', 'join', 'tail'),
       ],
     }
-    const frame = layout(graph, density)
-    const laterRowCenters = [1, 2, 3].map((row) =>
-      frame.nodes.find((node) => node.rank === row * density.columnsPerRow)?.y,
-    )
-    expect(laterRowCenters.every((value) => value !== undefined)).toBe(true)
-    expect(laterRowCenters[1]! - laterRowCenters[0]!).toBe(density.rowHeight)
-    expect(laterRowCenters[2]! - laterRowCenters[1]!).toBe(density.rowHeight)
-    const fan = frame.nodes.filter((node) => branchIds.includes(node.step.id))
-    expect(new Set(fan.map((node) => node.y)).size).toBe(5)
-    expect(Math.max(...fan.map((node) => node.y)) - Math.min(...fan.map((node) => node.y)))
-      .toBe(4 * density.laneGap)
+    const { nodes } = layout(graph, density)
+    const lane = (id: string) => nodes.find((n) => n.step.id === id)?.lane
+    expect(new Set(branches.map(lane)).size).toBe(5)
+    expect([lane('start'), lane('join'), lane('tail')]).toEqual([0, 0, 0])
+  })
+
+  it('draws no empty road for a connection the stages between already imply', () => {
+    const steps = ['a', 'b', 'c'].map((id) => step(id))
+    const chain = [edge('ab', 'a', 'b'), edge('bc', 'b', 'c'), edge('ac', 'a', 'c')]
+    expect(layout({ steps, edges: chain }, ROAD).edges.map((e) => e.edge.id)).toEqual(['ab', 'bc'])
+    // Past an optional stage the same connection is the main road, and has to stay.
+    const optional = [edge('ab', 'a', 'b', { kind: StepEdgeKind.optional_branch }), edge('bc', 'b', 'c', { kind: StepEdgeKind.rejoin }), edge('ac', 'a', 'c')]
+    expect(layout({ steps, edges: optional }, ROAD).edges).toHaveLength(3)
+  })
+
+  it('never cuts a name short, however long it is', () => {
+    const label = 'Register through the Consular Services Portal and book an appointment for the interview'
+    for (const density of [ROAD, ROAD_NARROW]) {
+      expect(layout({ steps: [step('a', { label })], edges: [] }, density).nodes[0]?.lines.join(' ')).toBe(label)
+    }
   })
 
   it('fits a 15-step route inside 360px at the narrow density', () => {
     // The whole mobile strategy: a density constant, not a second renderer.
     const frame = layout(FIXTURES['F8 wrapping15'] as RouteGraph, ROAD_NARROW)
     expect(frame.width).toBeLessThanOrEqual(360)
-    expect(frame.rowCount).toBeGreaterThan(3)
+    expect(frame.height).toBeGreaterThan(frame.width)
   })
 
   it('handles an empty route without throwing', () => {

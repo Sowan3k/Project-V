@@ -137,8 +137,9 @@ test.describe('lifecycle and merge', () => {
     await expect(page.getByText(/no followers, confirmations or edits have been recorded/i)).toBeVisible()
     // Set aside, not deleted — the road and its steps are still here.
     await expect(page.getByText(/nothing has been deleted/i)).toBeVisible()
-    const titles = await page.locator('svg[data-route-visual="road"]:visible').locator('title').allTextContents()
-    expect(titles.some((title) => title.includes('dormant documents'))).toBe(true)
+    await expect(
+      page.locator('svg[data-route-visual="road"]:visible').getByRole('link', { name: /dormant documents/i }),
+    ).toBeVisible()
 
     await admin.context.close()
   })
@@ -185,16 +186,17 @@ test.describe('lifecycle and merge', () => {
     await expect(page.getByText(/nothing was moved or deleted/i)).toBeVisible()
 
     // The route itself still works — steps, road and all.
-    const titles = await page.locator('svg[data-route-visual="road"]:visible').locator('title').allTextContents()
-    expect(titles.some((title) => title.includes('dup documents'))).toBe(true)
+    await expect(
+      page.locator('svg[data-route-visual="road"]:visible').getByRole('link', { name: /dup documents/i }),
+    ).toBeVisible()
 
     // The link goes to the survivor, which is an ordinary route page.
     await page.getByRole('link', { name: /open the current route/i }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(canonical.title)
+    await expect(page.locator('[data-route-bar]')).toContainText(canonical.title)
 
     // The follower's own journey is exactly as they left it.
-    await page.goto(`/en/routes/${duplicate.slug}/journey`)
-    await expect(page.getByText(note)).toBeVisible()
+    await page.goto(`/en/routes/${duplicate.slug}/journey?step=${duplicate.first}`)
+    await expect(page.locator('textarea[name="privateNote"]')).toHaveValue(note)
 
     // And the survivor's history records where it came from (§40.4, both sides).
     await page.goto(`/en/routes/${canonical.slug}/history`)
@@ -230,7 +232,7 @@ test.describe('lifecycle and merge', () => {
     // The direction rule is stated where the person exercising it can read it.
     await expect(page.getByText(/raising a route.s standing is a judgement/i)).toBeVisible()
     // The queue says outright that nothing here is ranked by volume (invariant 14).
-    await expect(page.getByText(/no number of flags settles that/i)).toBeVisible()
+    await expect(page.getByText(/oldest first, never by followers or flags/i)).toBeVisible()
 
     await admin.context.close()
   })
@@ -245,10 +247,11 @@ test.describe('lifecycle and merge', () => {
     const page = await contributor.context.newPage()
 
     await page.goto(`/en/routes/${first.slug}`)
+    await page.getByText(/^edit this route$/i).click()
     await page.getByText(/flag as a duplicate/i).click()
 
     // The hint that protects §40.1 — similar is not the same.
-    await expect(page.getByText(/two routes can legitimately look similar/i)).toBeVisible()
+    await expect(page.getByText(/two routes can look similar and still differ/i)).toBeVisible()
 
     await page.locator('select[name="duplicateOfId"]').selectOption({ label: second.title })
     await page.locator('textarea[name="duplicateNote"]').fill('These look like one journey')

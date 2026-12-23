@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { expect, test, type Browser, type BrowserContext } from '@playwright/test'
 
-import { ReportReason, UserRole } from '../src/domain/enums'
+import { FieldCategory, ReportReason, SourceClass, UserRole } from '../src/domain/enums'
 import { generateHandle } from '../src/server/auth/handle'
 import { prisma } from '../src/server/db/client'
 import { quarantineField, reportField } from '../src/server/safety/service'
@@ -51,6 +51,8 @@ test.describe('reporting and quarantine', () => {
     await expect(page.getByText(/^still accurate$/i).first()).toBeVisible()
     await expect(page.getByText(/^correct this$/i).first()).toBeVisible()
     await expect(page.getByText(/^flag a problem$/i).first()).toBeVisible()
+    // Reporting sits behind "More", so the everyday actions come first.
+    await page.locator('#route-step-info').getByText('More', { exact: true }).first().click()
     await expect(page.getByText(/^report as unsafe$/i).first()).toBeVisible()
 
     await page.getByText(/^report as unsafe$/i).first().click()
@@ -64,12 +66,12 @@ test.describe('reporting and quarantine', () => {
     // Text only — nowhere to attach anything (§8.6, invariants 6 and 7).
     expect(await page.locator('input[type="file"]').count()).toBe(0)
 
-    // A grid of described choices since Phase 12E (VR-11), not a <select>. The spec had kept
-    // looking for the select it replaced.
+    // Radio rows. The one that is selected explains itself.
     const row = page.locator('main li').filter({ has: page.locator('input[name="reportReason"]') }).first()
     await row.getByRole('radio', { name: /phishing or a scam/i }).check()
+    await expect(row.getByText(/a fake page or offer/i)).toBeVisible()
     await row.locator('textarea[name="reportDetail"]').fill('That link is not the embassy.')
-    await row.getByRole('button', { name: /send this report/i }).click()
+    await row.getByRole('button', { name: /send report/i }).click()
 
     // Reporting changes nothing a reader can see. No badge, no counter, no accusation.
     const body = (await page.locator('body').innerText()).toLowerCase()
@@ -119,6 +121,8 @@ test.describe('reporting and quarantine', () => {
     // Add something to withhold, so this test owns its own subject.
     await page.getByText(/add information to this step/i).click()
     const addForm = page.locator('form').filter({ has: page.getByRole('button', { name: /add this information/i }) })
+    await addForm.locator('select[name="category"]').selectOption(FieldCategory.contact)
+    await addForm.locator('select[name="sourceClass"]').selectOption(SourceClass.community_submission)
     await addForm.locator('textarea[name="valueText"]').fill(`Apply here ${secret}`)
     // The URL carries this run's token too. A constant one was shared by every viewport and
     // every run, so a field another run added, and had not quarantined yet, put the same URL
@@ -199,7 +203,9 @@ test.describe('reporting and quarantine', () => {
     const stranger = await signedIn(browser)
     const theirs = await stranger.context.newPage()
     await theirs.goto('/en/account')
-    await expect(theirs.getByText('You have not reported anything.')).toBeVisible()
+    await expect(theirs.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(theirs.getByText('Reports you filed')).toHaveCount(0)
+    await expect(theirs.getByText('A contact that is being misused')).toHaveCount(0)
 
     await reporter.context.close()
     await stranger.context.close()

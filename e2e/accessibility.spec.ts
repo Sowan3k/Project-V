@@ -90,7 +90,11 @@ async function audit(page: Page) {
  */
 async function settled(page: Page): Promise<void> {
   await page.waitForFunction(() =>
-    document.getAnimations().every((animation) => animation.playState !== 'running'),
+    // One driven by scrolling is always "running": it follows the reader and never finishes.
+    document
+      .getAnimations()
+      .filter((animation) => animation.timeline === document.timeline)
+      .every((animation) => animation.playState !== 'running'),
   )
 }
 
@@ -143,7 +147,7 @@ test.describe('every route screen passes WCAG 2.1 AA', () => {
   test('a step opened in place has no accessibility violations', async ({ page }) => {
     await page.goto(`/en/routes/${SEEDED_ROUTE_SLUG}`)
     await page.getByRole('link', { name: /open this step/i }).first().click()
-    await expect(page.getByText(/information in/i)).toBeVisible()
+    await expect(page.locator('#route-step-info')).toBeVisible()
 
     const results = await audit(page)
     expect(

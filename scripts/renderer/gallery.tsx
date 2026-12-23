@@ -22,8 +22,6 @@ import {
  */
 const strings: RouteVisualStrings = {
   categories: en.stepCategory,
-  start: en.route.start,
-  destination: en.route.destination,
   added: en.route.stepAdded,
   archived: en.route.stepArchived,
   disrupted: en.route.stepDisrupted,
@@ -228,7 +226,7 @@ const sections = reviewFixtures
 
     return `<section>
   <h2>${name}</h2>
-  <p class="meta">${frame.order.length} steps · ${frame.rowCount} rows</p>
+  <p class="meta">${frame.order.length} steps</p>
   <div class="ribbon">${ribbon}</div>
   <div class="road wide">${wide}</div>
   <div class="road narrow">${narrow}</div>

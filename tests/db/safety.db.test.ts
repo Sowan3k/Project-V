@@ -278,6 +278,35 @@ describe.skipIf(!url)('what an administrator is shown — evidence, never a verd
     ])
   })
 
+  /**
+   * The queue carries the reported value and each note, because nobody can judge a report
+   * without seeing what it is about. It never carries who filed one.
+   */
+  it('shows what was reported and why, and never who reported it', async () => {
+    const { slug, stepId, fieldId } = await fieldWithLink()
+    const detail = `queue-detail-${randomUUID().slice(0, 8)}`
+    await reportField({
+      reporterId: who.member,
+      fieldId,
+      reason: ReportReason.phishing_or_scam,
+      detail,
+    })
+
+    const item = (await fieldsWithOpenReports(who.admin)).find((row) => row.fieldId === fieldId)
+    expect(item).toMatchObject({
+      routeSlug: slug,
+      stepId,
+      valueText: PHISHING,
+      sourceUrl: 'https://bit.ly/not-a-real-embassy',
+      editedSinceReported: false,
+      quarantinedAt: null,
+    })
+    expect(item?.reports).toEqual([
+      expect.objectContaining({ reason: ReportReason.phishing_or_scam, detail }),
+    ])
+    expect(JSON.stringify(item)).not.toContain(who.member)
+  })
+
   it('records a decision without deleting the reports it answered', async () => {
     const { fieldId } = await fieldWithLink()
     await reportField({ reporterId: who.member, fieldId, reason: ReportReason.phishing_or_scam })

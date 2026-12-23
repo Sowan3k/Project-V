@@ -508,8 +508,39 @@ describe('FR-22, FR-77, §14.1 — the comparison names location and scale', () 
 
   it('reports reordering of steps present in both versions', () => {
     const result = compareVersions(chain('a', 'b', 'c'), chain('a', 'c', 'b'))
-    expect(result.scale.reordered).toBeGreaterThan(0)
+    expect(result.scale.reordered).toBe(1)
     expect(result.structureChanged).toBe(true)
+  })
+
+  /** One stage moved is one move, however many stages it passed on the way. */
+  it('marks only the step that moved, not the ones it moved past', () => {
+    const later = compareVersions(
+      chain('a', 'b', 'c', 'd', 'e', 'f'),
+      chain('b', 'c', 'd', 'e', 'a', 'f'),
+    )
+    expect(later.scale.reordered).toBe(1)
+    expect(later.rows.filter((row) => row.marks.includes('step_reordered')).map((row) => row.key)).toEqual(['a'])
+
+    const earlier = compareVersions(chain('a', 'b', 'c', 'd', 'e'), chain('a', 'e', 'b', 'c', 'd'))
+    expect(earlier.rows.filter((row) => row.marks.includes('step_reordered')).map((row) => row.key)).toEqual(['e'])
+  })
+
+  /**
+   * Steps at the same rank are ordered by id and nothing else, so a rank change can swap two of
+   * them on paper. Adding a stage to one branch must not read as a move of the other branches.
+   */
+  it('does not call a rank tie a move', () => {
+    const before: RouteGraph = {
+      steps: [step('s'), step('m'), step('n'), step('z')],
+      edges: [edge('s', 'm'), edge('s', 'n'), edge('m', 'z'), edge('n', 'z')],
+    }
+    const after: RouteGraph = {
+      steps: [...before.steps, step('x')],
+      edges: [edge('s', 'x'), edge('x', 'm'), edge('s', 'n'), edge('m', 'z'), edge('n', 'z')],
+    }
+    const result = compareVersions(before, after)
+    expect(result.scale.added).toBe(1)
+    expect(result.scale.reordered).toBe(0)
   })
 
   /**

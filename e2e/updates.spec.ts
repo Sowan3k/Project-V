@@ -108,7 +108,8 @@ test.describe('the Updates page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Updates' })).toBeVisible()
     await expect(page.getByText(`A change anyone can read ${tag}`)).toBeVisible()
     // The row names its route and leads to that route's Changes tab.
-    await expect(page.getByRole('link', { name: `Updates route ${tag}` }).first()).toHaveAttribute(
+    const row = page.locator('li').filter({ hasText: `A change anyone can read ${tag}` })
+    await expect(row.getByRole('link', { name: 'Bangladesh to Malaysia' })).toHaveAttribute(
       'href',
       /\/en\/routes\/e2e-updates-[^/]+\/changes$/,
     )
@@ -116,7 +117,7 @@ test.describe('the Updates page', () => {
     // Every tab is a real URL, and the current one is announced (CLAUDE.md §7.1).
     const tabs = page.getByRole('navigation', { name: 'Which updates' })
     await expect(tabs.getByRole('link', { name: 'All' })).toHaveAttribute('aria-current', 'page')
-    await expect(tabs.getByRole('link', { name: 'Affecting my journey' })).toHaveAttribute(
+    await expect(tabs.getByRole('link', { name: 'Affects me' })).toHaveAttribute(
       'href',
       '/en/updates/journey',
     )
@@ -178,10 +179,11 @@ test.describe('the Updates page', () => {
     await expect(page.getByText(`Elsewhere ${tag}`)).toHaveCount(0)
     // The relevance note, in the same words as on the route's own Changes tab.
     await expect(page.getByText('Ahead of you', { exact: true }).first()).toBeVisible()
-    // The rail summary is shown from the tablet breakpoint up; on a phone this tab is it.
-    if ((page.viewportSize()?.width ?? 0) >= 768) {
-      await expect(page.getByText('Across the 2 routes you follow.')).toBeVisible()
-    }
+    // Any other tab says how many there are and leads here.
+    await page.goto('/en/updates')
+    await expect(
+      page.getByRole('link', { name: '2 changes ahead of you on the routes you follow.' }),
+    ).toHaveAttribute('href', '/en/updates/journey')
 
     await page.goto('/en/updates/elsewhere')
     await expect(page.getByText(`Elsewhere ${tag}`)).toBeVisible()

@@ -131,11 +131,17 @@ describe('WCAG contrast — every text token against every background it sits on
     expect(before).toBeLessThan(4.5)
   })
 
+  /** An input is found by its edge, so the edge is held to the non-text bar. */
+  it('draws form control edges at 3:1 on white (WCAG 1.4.11)', () => {
+    const control = themeTokens().get('control')
+    expect(control, '--color-control is missing').toBeDefined()
+    const ratio = contrast(oklchToRgb(...(control ?? [1, 0, 0])), oklchToRgb(1, 0, 0))
+    expect(ratio).toBeGreaterThanOrEqual(3)
+  })
+
   /**
-   * `hairline` is deliberately not in the list. It is a border, never text, and a decorative
-   * boundary beside a background change is not a "user interface component" under WCAG 1.4.11.
-   * Asserting 4.5:1 on it would force a hairline dark enough to look like a table rule, which
-   * would make the interface worse for everyone in the name of a rule it does not fall under.
+   * `hairline` is deliberately not in the text list. It is a divider, never text and never the
+   * edge of a control, so neither bar applies to it.
    */
   it('uses hairline only as a border, never as text', () => {
     for (const file of SOURCE_FILES) {
@@ -262,19 +268,93 @@ describe('the six step categories are a measured palette, not a chosen one', () 
     }
   })
 
-  /**
-   * Lightness constant across the family is what makes six hues read as one set rather than
-   * as six unrelated colours — and it is also what keeps the ribbon legible in greyscale,
-   * where every segment lands at the same value and the glyphs do the work instead.
-   */
-  it('holds lightness constant across the family, per tone', () => {
+  /** The tints sit behind text, so one lightness keeps every chip at the same weight. */
+  it('holds fill lightness constant across the family', () => {
     const tokens = themeTokens()
-    for (const tone of ['ink', 'line', 'fill'] as const) {
-      const lightnesses = new Set(
-        CATEGORIES.map((c) => tokens.get(`cat-${c}-${tone}`)?.[0]).filter((v) => v !== undefined),
-      )
-      expect(lightnesses.size, `${tone} lightness varies across categories`).toBe(1)
-    }
+    const lightnesses = new Set(CATEGORIES.map((c) => tokens.get(`cat-${c}-fill`)?.[0]))
+    expect([...lightnesses], 'fill lightness varies across categories').toHaveLength(1)
+  })
+
+  /**
+   * Lines differ in lightness on purpose. Six hues at one lightness collapse into two or three
+   * for a reader with red-green colour blindness, so every pair has to stay apart after the
+   * hue difference is taken away. The closest pair today is language and admission, at 0.120
+   * under protanopia; a change that brings any two closer than the bar fails here.
+   */
+  const MIN_DISTANCE = 0.115
+
+  /** Machado, Oliveira and Fernandes 2009, severity 1, applied to linear RGB. */
+  const VISION = {
+    typical: [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    protanopia: [
+      [0.152286, 1.052583, -0.204868],
+      [0.114503, 0.786281, 0.099216],
+      [-0.003882, -0.048116, 1.051998],
+    ],
+    deuteranopia: [
+      [0.367322, 0.860646, -0.227968],
+      [0.280085, 0.672501, 0.047413],
+      [-0.01182, 0.04294, 0.968881],
+    ],
+  } as const
+
+  function seenAs(
+    token: readonly [number, number, number],
+    matrix: readonly (readonly [number, number, number])[],
+  ): [number, number, number] {
+    const linear = oklchToRgb(...token).map((v) =>
+      v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4),
+    )
+    const [r = 0, g = 0, b = 0] = matrix.map((row) =>
+      Math.min(1, Math.max(0, row.reduce((sum, k, i) => sum + k * (linear[i] ?? 0), 0))),
+    )
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ]
+  }
+
+  function closestPair(
+    lines: readonly (readonly [string, readonly [number, number, number]])[],
+    matrix: readonly (readonly [number, number, number])[],
+  ): { pair: string; distance: number } {
+    let closest = { pair: 'none', distance: Infinity }
+    lines.forEach(([nameA, a], i) => {
+      for (const [nameB, b] of lines.slice(i + 1)) {
+        const [x, y] = [seenAs(a, matrix), seenAs(b, matrix)]
+        const distance = Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2])
+        if (distance < closest.distance) closest = { pair: `${nameA} and ${nameB}`, distance }
+      }
+    })
+    return closest
+  }
+
+  it.each(Object.entries(VISION))('keeps every pair of lines apart under %s vision', (_, matrix) => {
+    const tokens = themeTokens()
+    const lines = CATEGORIES.map(
+      (c) => [c, tokens.get(`cat-${c}-line`) ?? ([0, 0, 0] as const)] as const,
+    )
+    const { pair, distance } = closestPair(lines, matrix)
+    expect(distance, `${pair} are ${distance.toFixed(3)} apart`).toBeGreaterThanOrEqual(
+      MIN_DISTANCE,
+    )
+  })
+
+  it('would catch the one-lightness palette this replaced', () => {
+    // Admission and funding at a shared lightness: green and amber, one colour to many readers.
+    const before = [
+      ['admission', [0.62, 0.085, 160]],
+      ['funding', [0.62, 0.093, 80]],
+    ] as const
+    expect(closestPair(before, VISION.deuteranopia).distance).toBeLessThan(MIN_DISTANCE)
   })
 
   /**
@@ -342,7 +422,7 @@ describe('every colour utility resolves to a token that exists', () => {
            *   keywords         bg-none, fill-none, border-solid, bg-cover
            */
           const NOT_A_COLOUR =
-            /^([tblrxyse](-\d+)?|\d+|xs|sm|base|lg|\d?xl|left|right|center|justify|start|end|balance|pretty|wrap|nowrap|ellipsis|clip|solid|dashed|dotted|double|none|hidden|auto|top|bottom|cover|contain|repeat|fixed|local|scroll|inset|origin|clip-text)$/
+            /^([tblrxyse](-\d+)?|\d+|xs|sm|base|lg|\d?xl|left|right|center|justify|start|end|balance|pretty|wrap|nowrap|ellipsis|clip|separate|collapse|spacing-\d+|solid|dashed|dotted|double|none|hidden|auto|top|bottom|cover|contain|repeat|fixed|local|scroll|inset|origin|clip-text)$/
           if (NOT_A_COLOUR.test(token)) continue
           offenders.push(`${file}: ${util}`)
         }
@@ -391,10 +471,19 @@ describe('components build from the scale rather than from ad-hoc values', () =>
   })
 
   /**
-   * §10.4 and §8.5.4: colour never carries meaning on its own. The category palette runs
-   * green → amber → rose in journey order, and those three are precisely the ones deutan and
-   * protan vision collapse — so for a substantial number of readers the icon *is* the signal,
-   * not a decoration beside it.
+   * Nothing is set smaller than 13px, on any window. A fluid step is judged by the first value
+   * of its `clamp()`, which is the size a phone gets.
+   */
+  it('keeps every type step at 13px or more', () => {
+    const steps = [...CSS.matchAll(/--text-([a-z]+):\s*(?:clamp\(\s*)?([\d.]+)rem/g)]
+    expect(steps.length).toBeGreaterThanOrEqual(7)
+    const small = steps.filter((step) => Number(step[2]) * 16 < 13).map((step) => step[1])
+    expect(small, 'These type steps go below 13px').toEqual([])
+  })
+
+  /**
+   * §10.4 and §8.5.4: colour never carries meaning on its own. Two stages of different kinds
+   * can still look alike on a poor screen, so the icon is a signal and not a decoration.
    *
    * Asserted on the data rather than on a rendering, because it is the data that would go
    * missing: a category added later with no icon would still compile and still draw.
@@ -560,16 +649,24 @@ describe('the read path stays server rendered', () => {
    *                     replaces the root document when one happens. Same trade — it ships only
    *                     when the page has already failed, and here the page has failed harder.
    *
-   *   `pointer-glow.tsx` Owner-requested decoration (Phase 12L). It renders nothing on the
-   *                     server and nothing on first paint, creates no animation-frame loop,
-   *                     triggers no React render on pointer movement, is disabled entirely on
-   *                     coarse pointers and under `prefers-reduced-motion`, and nothing on any
-   *                     page depends on it. With JavaScript off the site is exactly what it was.
+   *   `field-viewport.tsx` The route field: it scrolls natively without the script, which adds
+   *                     drag, zoom and fit, and it holds no React state.
+   *
+   *   `page-ground.tsx`, `ui/phosphor-garden.tsx`
+   *                     The moving ground behind the page, asked for by the owner. Decoration
+   *                     only: without it the ground is one plain colour and every page reads the
+   *                     same. A reader can stop it from the footer.
+   *
+   *   `sortable.tsx`    Rows a reader drags or moves with the arrow keys to compare them. A
+   *                     plain list in the server's order without it, and nothing is saved.
    */
   const ALLOWED = [
     'src/app/[locale]/error.tsx',
     'src/app/global-error.tsx',
-    'src/components/pointer-glow.tsx',
+    'src/components/field-viewport.tsx',
+    'src/components/page-ground.tsx',
+    'src/components/sortable.tsx',
+    'src/components/ui/phosphor-garden.tsx',
   ]
 
   it('has no client component outside the allowed list', () => {
@@ -577,26 +674,10 @@ describe('the read path stays server rendered', () => {
     expect(clientFiles.sort()).toEqual(ALLOWED.sort())
   })
 
-  /**
-   * **The pointer glow stays cheap, and that is the whole permission it was given.**
-   *
-   * The version this was built from ran `requestAnimationFrame` for the life of the page and
-   * called `setState` on every mouse move — a permanent render loop and a battery cost for a
-   * decoration. This one writes two custom properties and lets CSS do the easing.
-   *
-   * Asserted rather than trusted, because the cheap version and the expensive version look
-   * identical on a fast laptop, and the person who pays for the difference is not the person
-   * writing it.
-   */
-  it('keeps the pointer glow free of a render loop', () => {
-    const glow = stripComments(read('src/components/pointer-glow.tsx'))
-    expect(glow, 'no animation frame loop').not.toMatch(/requestAnimationFrame/)
-    expect(glow, 'no state — a pointer move must not re-render').not.toMatch(/useState/)
-    // Off where it would cost without being seen, and off where it was not wanted.
-    expect(glow).toMatch(/pointer: fine/)
-    expect(glow).toMatch(/prefers-reduced-motion/)
-    // It must never take the real cursor away: somebody may have configured that cursor.
-    expect(glow, 'must not hide the native cursor').not.toMatch(/cursor\s*[:=]\s*['"]?none/)
+  it('keeps the field and the sortable list free of React state', () => {
+    for (const file of ['src/components/field-viewport.tsx', 'src/components/sortable.tsx']) {
+      expect(stripComments(read(file)), file).not.toMatch(/useState|useReducer/)
+    }
   })
 
   /**
@@ -605,8 +686,8 @@ describe('the read path stays server rendered', () => {
    */
   it('chooses road density with CSS, not JavaScript', () => {
     const renderer = stripComments(read('src/renderer/route-visual.tsx'))
-    expect(renderer).toMatch(/sm:hidden/)
-    expect(renderer).toMatch(/hidden sm:block/)
+    expect(renderer).toMatch(/md:hidden/)
+    expect(renderer).toMatch(/hidden md:block/)
     expect(renderer).not.toMatch(/useState|useEffect|matchMedia|window\./)
   })
 })
@@ -913,15 +994,21 @@ describe('every page sits on the shared canvas', () => {
    * This was not a matter of taste. The rule already existed and was written down; nothing
    * checked it. Now something does.
    */
-  it('wraps every page in PageCanvas, directly or through RouteContext', () => {
-    const pages = walk('src/app', ['.tsx']).filter((file) => file.endsWith('page.tsx'))
+  it('wraps every page in PageCanvas, directly or through RouteContext or Workspace', () => {
+    // The catch-all renders nothing: it only calls notFound(), and not-found.tsx has the canvas.
+    const pages = walk('src/app', ['.tsx'])
+      .filter((file) => file.endsWith('page.tsx'))
+      .filter((file) => !file.includes('[...rest]'))
+    expect(read('src/app/[locale]/not-found.tsx')).toContain('<PageCanvas')
     expect(pages.length).toBeGreaterThan(8)
 
     const offenders = pages.filter((file) => {
       const code = stripComments(read(file))
       // RouteContext renders PageCanvas itself, and is the persistent shell for route views.
-      return !code.includes('<PageCanvas') && !code.includes('<RouteContext')
+      // Workspace fills the window with a route field, and takes its gutter from layout.tsx.
+      return !['<PageCanvas', '<RouteContext', '<Workspace'].some((shell) => code.includes(shell))
     })
+    expect(read('src/components/workspace.tsx')).toContain('${PAGE_GUTTER}')
 
     expect(
       offenders,

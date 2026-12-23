@@ -1,24 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Vindeshi Express">
   <!--
-    The road, at favicon size — Phase 12.
-
-    The product's one metaphor reduced to what survives 16 pixels: a path that bends and
-    arrives somewhere. Not a letterform, because the public brand name is not frozen (D-32,
-    CLAUDE.md §11) and an icon built from a letter would have to be redrawn if the name
-    changes. A road would not.
-
-    Drawn by hand, which invariant 24 permits: it is a fixed piece of brand furniture, not a
-    route. No route data reaches it and it renders identically for every destination.
+    VEX drawn as one route, matching BrandMark in src/components/ui.tsx. Heavier and narrower
+    than the lockup, with the middle lane on whole pixels at 16px. Fixed brand furniture, no
+    route data (invariant 24). Hex copies of brand-900, accent and surface.
   -->
-  <rect width="32" height="32" rx="7" fill="#1d3a6b" />
+  <rect width="32" height="32" rx="6" fill="#111f59" />
+  <path d="M24.25 18V14H11.75L10.75 18Z" fill="#fab72a" />
   <path
-    d="M8 24 C 8 17, 14 17, 14 12 C 14 8, 19 8, 22 9"
-    fill="none"
-    stroke="#ffffff"
-    stroke-width="2.4"
-    stroke-linecap="round"
-    opacity="0.92"
+    d="M22.62 6H12L8.75 21.84L5.5 6H2L7 26H22.12L24.25 20.24L26.38 26H30L26.06 15.32L29.5 6H25.88L24.25 10.41ZM14.65 9.4H20.25L22.44 15.32L19.75 22.6H11.35Z"
+    fill="#ffffff"
+    fill-rule="evenodd"
   />
-  <circle cx="8" cy="24" r="2.6" fill="#ffffff" />
-  <circle cx="23" cy="9" r="3.2" fill="#7fb0ff" />
 </svg>

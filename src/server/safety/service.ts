@@ -1,4 +1,4 @@
-import type { RecordableReportOutcome, ReportReason } from '@/domain/enums'
+import type { FieldCategory, RecordableReportOutcome, ReportReason } from '@/domain/enums'
 import { isRecordableReportOutcome, ReportOutcome, UserRole } from '@/domain/enums'
 import { prisma } from '@/server/db/client'
 import { archiveField, setFieldQuarantine } from '@/server/revisions/service'
@@ -320,11 +320,38 @@ export async function openReportsFor(adminId: string, fieldId: string): Promise<
   }
 }
 
+/** One open report, without who filed it. The queue says how many people, never which. */
+export interface OpenReport {
+  readonly id: string
+  readonly reason: ReportReason
+  readonly detail: string | null
+  readonly createdAt: Date
+}
+
+/** A reported field as the administrator's queue shows it: what it says, where, and why. */
+export interface ReportedField extends ReportSummary {
+  readonly routeSlug: string
+  readonly originCountry: string
+  readonly destinationCountry: string
+  readonly stepId: string
+  readonly stepLabel: string
+  readonly category: FieldCategory
+  /** The current value. Null only for a field that has no revision. */
+  readonly valueText: string | null
+  /** Text for a person to read. A reported address must never be rendered as a link. */
+  readonly sourceUrl: string | null
+  /** True when somebody edited the value after the first open report arrived. */
+  readonly editedSinceReported: boolean
+  readonly quarantinedAt: Date | null
+  readonly quarantineNote: string | null
+  readonly reports: readonly OpenReport[]
+}
+
 /** The administrator's queue: fields with unhandled reports, newest activity first. */
 export async function fieldsWithOpenReports(
   adminId: string,
   limit = 50,
-): Promise<readonly ReportSummary[]> {
+): Promise<readonly ReportedField[]> {
   await requireAdministrator(adminId)
 
   const grouped = await prisma.report.groupBy({
@@ -336,7 +363,55 @@ export async function fieldsWithOpenReports(
     take: limit,
   })
 
-  return Promise.all(grouped.map((row) => openReportsFor(adminId, row.fieldId)))
+  return Promise.all(grouped.map((row) => reportedField(adminId, row.fieldId)))
+}
+
+async function reportedField(adminId: string, fieldId: string): Promise<ReportedField> {
+  const [summary, field] = await Promise.all([
+    openReportsFor(adminId, fieldId),
+    prisma.field.findUniqueOrThrow({
+      where: { id: fieldId },
+      select: {
+        category: true,
+        quarantinedAt: true,
+        quarantineNote: true,
+        currentRevision: { select: { valueText: true, sourceUrl: true, createdAt: true } },
+        step: {
+          select: {
+            id: true,
+            currentRevision: { select: { label: true } },
+            route: { select: { slug: true, originCountry: true, destinationCountry: true } },
+          },
+        },
+        // The reporter is left out on purpose: the count of people is the evidence.
+        reports: {
+          where: { handledAt: null },
+          select: { id: true, reason: true, detail: true, createdAt: true },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        },
+      },
+    }),
+  ])
+
+  const { step, currentRevision } = field
+  return {
+    ...summary,
+    routeSlug: step.route.slug,
+    originCountry: step.route.originCountry,
+    destinationCountry: step.route.destinationCountry,
+    stepId: step.id,
+    stepLabel: step.currentRevision?.label ?? '',
+    category: field.category,
+    valueText: currentRevision?.valueText ?? null,
+    sourceUrl: currentRevision?.sourceUrl ?? null,
+    editedSinceReported:
+      currentRevision !== null &&
+      summary.firstReportedAt !== null &&
+      currentRevision.createdAt > summary.firstReportedAt,
+    quarantinedAt: field.quarantinedAt,
+    quarantineNote: field.quarantineNote,
+    reports: field.reports,
+  }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════════════════
