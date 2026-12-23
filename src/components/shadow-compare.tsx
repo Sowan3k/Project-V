@@ -209,7 +209,7 @@ function BothRoads({
       label: beforeLabel,
       graph: before,
       annotations: { archivedStepIds: idsMarked(comparison, 'step_archived') },
-      className: 'grayscale',
+      className: 'vx-earlier',
     },
     {
       key: 'after',
@@ -235,7 +235,7 @@ function BothRoads({
             fit: t.field.fit,
           }}
         >
-          <div className="divide-y divide-hairline">
+          <div className="min-w-full divide-y divide-hairline">
             {sides.map((side) => (
               <div key={side.key} className="py-4">
                 <p className="sticky left-0 w-max px-5 text-meta font-medium text-ink-900">

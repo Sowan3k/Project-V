@@ -138,12 +138,18 @@ export default async function RouteSearchPage({
         <Empty filters={filters} query={query} dictionary={t} />
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-hairline px-5 py-2 sm:px-8 lg:px-10">
+          {/* The key leads on a phone. From a tablet up the sheet's foot is always in view and holds it. */}
+          <div className="px-5 pt-3 sm:px-8 md:hidden">
             <StageKey dictionary={t} />
-            <div className="hidden flex-wrap items-center gap-x-6 gap-y-2 md:flex">{views}</div>
+          </div>
+          <div className="hidden flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-hairline px-8 py-2.5 md:flex lg:px-10">
+            {views}
           </div>
           <RoutesField routes={inOrder(results.routes, sort)} scale={scale} dictionary={t} locale={locale} />
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-hairline px-5 py-2 sm:px-8 lg:px-10">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-hairline px-5 py-3 sm:px-8 lg:px-10">
+            <div className="max-md:hidden">
+              <StageKey dictionary={t} />
+            </div>
             <p className="text-meta text-ink-500">{t.search.flyWindowCaveat}</p>
             <Pagination results={results} query={query} dictionary={t} />
           </div>
@@ -262,7 +268,7 @@ function Filters({
       <select
         name={name}
         defaultValue={selects[name].value ?? ''}
-        className={inputClass(wide ? 'compact' : 'default', wide ? 'mt-0 min-w-0 text-meta' : '')}
+        className={inputClass(wide ? 'compact' : 'default', wide ? 'mt-0! min-w-0 text-meta' : '')}
       >
         <option value="">{t.search.any}</option>
         {selects[name].options.map((option) => (
@@ -294,26 +300,26 @@ function Filters({
         {clear('min-h-9')}
       </form>
 
-      <form method="get" aria-label={t.search.filtersLabel} className="grid w-full grid-cols-2 gap-x-3 gap-y-3 md:hidden">
+      <form method="get" aria-label={t.search.filtersLabel} className="grid w-full grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-[1fr_1fr_auto] sm:gap-y-1 md:hidden">
         {select('from', false)}
         {select('to', false)}
         {hidden}
-        <div className="col-span-2 flex items-start gap-3">
-          <details className="group/more min-w-0 flex-1" open={values.level !== undefined || values.mechanism !== undefined}>
+        <div className="col-span-2 flex flex-wrap items-start justify-end gap-3 sm:contents">
+          <details className="group/more min-w-0 flex-1 open:basis-full sm:col-span-2 sm:row-start-2" open={values.level !== undefined || values.mechanism !== undefined}>
             <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-meta font-medium text-brand-700">
               <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" className="transition-transform group-open/more:rotate-90">
                 <path d="m4 2.5 4 3.5-4 3.5" />
               </svg>
               {t.search.moreFilters}
             </summary>
-            <div className="grid gap-3 pb-2">
+            <div className="grid grid-cols-2 gap-3 pb-2">
               {select('level', false)}
               {select('mechanism', false)}
-              {views}
+              <div className="col-span-2">{views}</div>
             </div>
           </details>
           {clear('min-h-11')}
-          <button type="submit" className={`vx-press ${buttonClass()}`}>
+          <button type="submit" className={`vx-press sm:col-start-3 sm:row-start-1 sm:self-end ${buttonClass()}`}>
             {t.search.submit}
           </button>
         </div>
@@ -370,8 +376,8 @@ async function Empty({
   const useful = without.filter(({ total }) => total > 0)
 
   return (
-    <div className="px-5 py-12 sm:px-8 lg:px-10">
-      <h2 className="text-panel font-semibold text-ink-900">
+    <div className="mx-auto w-full max-w-prose px-5 py-16 text-center sm:px-8 md:py-24">
+      <h2 className="text-section font-semibold text-ink-900">
         {active.length === 0 ? t.search.emptyTitleNoFilters : t.search.emptyTitle}
       </h2>
       {active.length === 0 ? null : (
@@ -379,7 +385,7 @@ async function Empty({
           <p className="mt-2 text-body text-ink-700">
             {active.map(({ label, name }) => `${label}: ${name}`).join(' · ')}
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             {useful.map(({ param, name, total }) => (
               <LinkButton key={param} href={hrefWith(query, { [param]: null, page: null })} tone="secondary">
                 {t.search.withoutFilter(name, t.search.resultCount(total))}
@@ -418,7 +424,7 @@ function Pagination({
     </Link>
   )
   return (
-    <nav aria-label={t.search.pagination} className="flex flex-wrap items-center gap-x-2 text-meta">
+    <nav aria-label={t.search.pagination} className="ml-auto flex flex-wrap items-center gap-x-2 text-meta">
       {page > 1 ? link(1, t.search.firstPage) : null}
       {page > 1 ? link(page - 1, t.search.previousPage) : null}
       <span className="px-1 text-ink-700">{t.search.pageOf(page, pageCount)}</span>

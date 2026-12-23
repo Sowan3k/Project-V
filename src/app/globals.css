@@ -739,6 +739,17 @@ select.vx-field:disabled {
   }
 }
 
+/* A pinned part of a sheet is the same paper, so a band slides out of sight under it. */
+.vx-workspace-sheet .vx-glass {
+  background-color: var(--color-surface);
+  backdrop-filter: none;
+}
+
+/* Many bands together: the strands and the shade at the ends lie lighter than on one alone. */
+.vx-workspace-sheet .vx-ribbon::after {
+  opacity: 0.55;
+}
+
 @media (min-width: 48rem) and (min-aspect-ratio: 1 / 1) {
   .vx-workspace-body:has(> .vx-workspace-panel) .vx-workspace-sheet {
     margin-inline-end: var(--panel-clear);
@@ -1089,6 +1100,11 @@ select.vx-field:disabled {
 .vx-ribbon > svg {
   width: calc(100% + 2px);
   margin: -1px;
+}
+
+/* The earlier of two versions: no colour of its own, but still ink on this paper. */
+.vx-earlier {
+  filter: grayscale(1) sepia(0.14) brightness(0.98);
 }
 
 /* The shade under a stage card, in the same light as every panel. */

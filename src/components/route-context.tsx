@@ -91,7 +91,7 @@ export function RouteBar({
                 key={entry.id}
                 href={entry.href}
                 aria-current={active ? 'page' : undefined}
-                className={`inline-flex min-h-11 items-center border-b-2 px-2 text-body whitespace-nowrap transition-colors sm:px-3 ${
+                className={`inline-flex min-h-11 items-center border-b-2 px-2 text-body whitespace-nowrap transition-colors max-[22rem]:text-meta sm:px-3 ${
                   active
                     ? 'border-brand-700 font-medium text-brand-900'
                     : 'border-transparent text-ink-700 hover:border-control hover:text-ink-900 active:text-brand-900'

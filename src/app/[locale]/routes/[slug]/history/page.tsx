@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
-import { ContentColumn } from '@/components/layout'
 import { LifecycleHistory, MergedFromList } from '@/components/lifecycle'
 import { RouteContext } from '@/components/route-context'
 import { RouteHistoryList } from '@/components/route-history'
@@ -46,15 +45,15 @@ export default async function RouteHistoryPage({
 
   return (
     <RouteContext route={route} dictionary={t} locale={locale} tab="history">
-      <ContentColumn width="wide">
+      <div>
         <h2 className="text-section font-semibold text-ink-900">{t.route.history}</h2>
-        <p className="mt-1 text-body text-ink-700">
+        <p className="mt-2 text-body text-ink-700">
           {history.length === 0 ? t.route.historyEmpty : t.route.historyLede}
         </p>
         <RouteHistoryList entries={history} locale={locale} dictionary={t} />
         <MergedFromList routes={mergedFrom} locale={locale} dictionary={t} />
         <LifecycleHistory events={standing} locale={locale} dictionary={t} />
-      </ContentColumn>
+      </div>
     </RouteContext>
   )
 }
