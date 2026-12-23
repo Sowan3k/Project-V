@@ -83,7 +83,9 @@ checked it, and nothing here has been checked by an authority.
 
 Opening a stage keeps the road on screen and shows what is known about that stage beside it. Stage
 14 is a twenty-seven-month wait for a consular appointment. That kind of fact decides whether a
-route is possible at all, and it is hard to find written down.
+route is possible at all, and it is hard to find written down. It also changes: this picture shows
+the position in September 2026, and in November the embassy ended that waiting list and moved
+applications to an online portal.
 
 Inside, the information is grouped by **who is making the claim**. An official rule and somebody's
 experience can never merge into one field or overwrite each other. Each one says what kind of
