@@ -212,7 +212,7 @@ export async function UpdatesView({
   return (
     <>
       <h1 className="text-title font-semibold text-ink-900">{t.updates.title}</h1>
-      <p className="mt-1 max-w-prose text-body text-ink-700">{t.updates.lede}</p>
+      <p className="mt-2 max-w-prose text-body text-ink-700">{t.updates.lede}</p>
       {tab === 'journey' || aheadChanges + aheadDisruptions === 0 ? null : (
         <p className="mt-1 text-body">
           <Link
@@ -227,35 +227,40 @@ export async function UpdatesView({
       <TabNav label={t.updates.tabsLabel} tabs={tabs} />
 
       {signedOutPrivateTab ? (
-        <EmptyState
-          title={t.updates.signedOut[tab].title}
-          body={t.updates.signedOut[tab].body}
-          action={
-            <LinkButton href={`/${locale}/signin?next=${encodeURIComponent(here)}`}>
-              {t.auth.signIn}
-            </LinkButton>
-          }
-        />
+        <div className="mt-8">
+          <EmptyState
+            title={t.updates.signedOut[tab].title}
+            body={t.updates.signedOut[tab].body}
+            action={
+              <LinkButton href={`/${locale}/signin?next=${encodeURIComponent(here)}`}>
+                {t.auth.signIn}
+              </LinkButton>
+            }
+          />
+        </div>
       ) : (tab === 'journey' || tab === 'following') && reports.length === 0 ? (
-        <EmptyState
-          title={t.updates.notFollowingTitle}
-          body={t.updates.notFollowingBody}
-          action={<LinkButton href={`/${locale}/routes`}>{t.landing.findMyRoute}</LinkButton>}
-        />
+        <div className="mt-8">
+          <EmptyState
+            title={t.updates.notFollowingTitle}
+            body={t.updates.notFollowingBody}
+            action={<LinkButton href={`/${locale}/routes`}>{t.landing.findMyRoute}</LinkButton>}
+          />
+        </div>
       ) : (
         <>
-          {/* A phone folds the filter away, open when one is in force. */}
-          <div className="mt-2 border-b border-hairline md:hidden">
+          {/* The list is the page. The filter is folded away, and open while one is in force. */}
+          <div className="mt-2 border-hairline has-[details[open]]:border-b">
             <Disclosure summary={t.updates.filterTitle} open={filtered} className={DISCLOSURE}>
-              <div className="pt-1 pb-4">{filters}</div>
+              <div className="pt-2 pb-6">{filters}</div>
             </Disclosure>
           </div>
-          <div className="mt-6 hidden border-b border-hairline pb-6 md:block">{filters}</div>
 
           {tab === 'journey' && !filtered && changes.length + disruptions.length === 0 ? (
-            <EmptyState title={t.updates.nothingAheadTitle} body={t.updates.nothingAheadBody} />
+            <div className="mt-8">
+              <EmptyState title={t.updates.nothingAheadTitle} body={t.updates.nothingAheadBody} />
+            </div>
           ) : (
-            <div className="mt-8 grid gap-12">
+            <div className="mt-6 grid gap-12">
               {show === 'disruptions' ? null : (
                 <ChangeSection
                   rows={changes}
@@ -396,24 +401,23 @@ function FilterForm({
   severities: readonly ChangeSeverity[]
   dictionary: Dictionary
 }) {
-  const option =
-    'flex min-h-11 cursor-pointer items-start gap-2.5 py-2 text-meta text-ink-900 lg:min-h-9 lg:py-1'
-  const mark = 'mt-0.5 size-4 shrink-0 accent-brand-700'
+  const option = 'flex min-h-11 cursor-pointer gap-2.5 text-meta text-ink-900 lg:min-h-9'
+  const mark = 'size-4 shrink-0 accent-brand-700'
 
   return (
     <form method="get" action={action} className="grid gap-4">
       <fieldset>
         <legend className="text-meta font-medium text-ink-700">{t.updates.filterSeverity}</legend>
         <p className="text-meta text-ink-500">{t.changes.severityExplainer}</p>
-        <div className="grid gap-x-6 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-2 grid gap-x-6 sm:grid-cols-2 xl:grid-cols-4">
           {[...CHANGE_SEVERITIES].reverse().map((severity) => (
-            <label key={severity} className={option}>
+            <label key={severity} className={`items-start py-2 lg:py-1 ${option}`}>
               <input
                 type="checkbox"
                 name="severity"
                 value={severity}
                 defaultChecked={severities.includes(severity)}
-                className={mark}
+                className={`mt-0.5 ${mark}`}
               />
               <span>
                 {t.changes.severity[severity]}
@@ -429,7 +433,7 @@ function FilterForm({
           <legend className="sr-only">{t.updates.filterType}</legend>
           <div className="flex flex-wrap gap-x-6">
             {SHOW_VALUES.map((value) => (
-              <label key={value} className={option}>
+              <label key={value} className={`items-center ${option}`}>
                 <input
                   type="radio"
                   name="show"

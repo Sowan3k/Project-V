@@ -116,7 +116,7 @@ export default async function RouteChangesPage({
           <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4">
             <div className="min-w-0 max-w-prose">
               <h2 className="text-section font-semibold text-ink-900">{t.changes.title}</h2>
-              <p className="mt-1 text-body text-ink-700">
+              <p className="mt-2 text-body text-ink-700">
                 {shadow === null || since === null ? (
                   t.changes.nothingYet
                 ) : (
@@ -316,7 +316,7 @@ function VersionPicker({
           min={createdAt.toISOString().slice(0, 10)}
           max={now.toISOString().slice(0, 10)}
           defaultValue={version.kind === 'chosen' ? version.label : undefined}
-          className={CONTROL}
+          className={`${CONTROL} mt-0!`}
         />
       </label>
       <button type="submit" className={submitClass('secondary')}>

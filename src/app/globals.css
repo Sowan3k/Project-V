@@ -120,34 +120,34 @@
    *
    * `tests/architecture/presentation.test.ts` recomputes all of it from this file.
    */
-  --color-cat-documents-ink: oklch(0.391 0.15 264.0);
-  --color-cat-documents-line: oklch(0.391 0.163 264.0);
-  --color-cat-documents-fill: oklch(0.9 0.036 264.0);
+  --color-cat-documents-ink: oklch(0.283 0.095 265.7);
+  --color-cat-documents-line: oklch(0.283 0.103 265.7);
+  --color-cat-documents-fill: oklch(0.9 0.034 265.7);
 
-  --color-cat-language-ink: oklch(0.43 0.079 230.3);
-  --color-cat-language-line: oklch(0.483 0.096 230.3);
-  --color-cat-language-fill: oklch(0.9 0.036 230.3);
+  --color-cat-language-ink: oklch(0.43 0.085 236.9);
+  --color-cat-language-line: oklch(0.459 0.099 236.9);
+  --color-cat-language-fill: oklch(0.9 0.034 236.9);
 
-  --color-cat-admission-ink: oklch(0.43 0.066 173.2);
-  --color-cat-admission-line: oklch(0.56 0.093 173.2);
-  --color-cat-admission-fill: oklch(0.9 0.036 173.2);
+  --color-cat-admission-ink: oklch(0.43 0.048 173.2);
+  --color-cat-admission-line: oklch(0.579 0.07 173.2);
+  --color-cat-admission-fill: oklch(0.9 0.034 173.2);
 
-  --color-cat-funding-ink: oklch(0.43 0.094 58.1);
-  --color-cat-funding-line: oklch(0.488 0.116 58.1);
-  --color-cat-funding-fill: oklch(0.9 0.036 58.1);
+  --color-cat-funding-ink: oklch(0.43 0.081 59.5);
+  --color-cat-funding-line: oklch(0.494 0.101 59.5);
+  --color-cat-funding-fill: oklch(0.9 0.034 59.5);
 
-  --color-cat-immigration-ink: oklch(0.4 0.12 7.5);
-  --color-cat-immigration-line: oklch(0.4 0.13 7.5);
-  --color-cat-immigration-fill: oklch(0.9 0.036 7.5);
+  --color-cat-immigration-ink: oklch(0.4 0.092 10.9);
+  --color-cat-immigration-line: oklch(0.4 0.1 10.9);
+  --color-cat-immigration-fill: oklch(0.9 0.034 10.9);
 
-  --color-cat-travel-ink: oklch(0.43 0.123 291.6);
-  --color-cat-travel-line: oklch(0.567 0.176 291.6);
-  --color-cat-travel-fill: oklch(0.9 0.036 291.6);
+  --color-cat-travel-ink: oklch(0.43 0.093 284.7);
+  --color-cat-travel-line: oklch(0.58 0.137 284.7);
+  --color-cat-travel-fill: oklch(0.9 0.034 284.7);
 
   /* Any other stage. It has no place in the journey order. */
-  --color-cat-other-ink: oklch(0.26 0.058 52.5);
-  --color-cat-other-line: oklch(0.26 0.063 52.5);
-  --color-cat-other-fill: oklch(0.9 0.02 52.5);
+  --color-cat-other-ink: oklch(0.243 0.037 52.8);
+  --color-cat-other-line: oklch(0.243 0.04 52.8);
+  --color-cat-other-fill: oklch(0.9 0.016 52.8);
 
   /* For a stage of the contributor's own kind. They pick one, and brown is the default above.
      The icon and the name tell these apart, so their bar for distance is lower. */
@@ -612,7 +612,12 @@ select.vx-field:disabled {
 
 /* The overview marks the stages on screen by quieting the rest. */
 [data-field-overview]:has([data-in-view]) [data-step-id] {
-  opacity: 0.35;
+  opacity: 0.42;
+}
+
+/* On paper a quiet colour stays a tint of itself. On the grey of the band it turns to mud. */
+[data-field-overview]:has([data-in-view]) .vx-ribbon-ground {
+  fill: var(--color-surface);
 }
 
 [data-field-overview] [data-step-id][data-in-view] {
@@ -699,8 +704,14 @@ select.vx-field:disabled {
     --panel-clear: calc(var(--panel-inline) + 1.5rem);
   }
 
-  .vx-workspace-body:has(> .vx-workspace-panel) :is([data-field-overview], [data-field-view]) {
+  .vx-workspace-body:has(> .vx-workspace-panel) [data-field-overview] {
     padding-inline-end: var(--panel-clear);
+  }
+
+  /* The field ends under the panel, so no slice of a card shows on the panel's far side. */
+  .vx-workspace-body:has(> .vx-workspace-panel) [data-field-view] {
+    margin-inline-end: calc(var(--panel-inline) - 1.25rem);
+    padding-inline-end: 2.75rem;
   }
 
   .vx-workspace-body:has(> .vx-workspace-panel) .vx-field-controls {
@@ -716,6 +727,17 @@ select.vx-field:disabled {
     border-radius: var(--radius-panel);
     box-shadow: var(--shadow-raised);
   }
+}
+
+/* A pinned part of a sheet is the same paper, so a band slides out of sight under it. */
+.vx-workspace-sheet .vx-glass {
+  background-color: var(--color-surface);
+  backdrop-filter: none;
+}
+
+/* Many bands together: the strands and the shade at the ends lie lighter than on one alone. */
+.vx-workspace-sheet .vx-ribbon::after {
+  opacity: 0.55;
 }
 
 @media (min-width: 48rem) and (min-aspect-ratio: 1 / 1) {
@@ -805,7 +827,7 @@ select.vx-field:disabled {
   }
 }
 
-/* The road on the moving ground: a pale edge keeps every colour of road clear of the flowers,
+/* The road on the moving ground: a sheath of plain ground keeps every colour of road clear of the flowers,
    and words outside a card carry their own outline. */
 .vx-road-casing {
   display: none;
@@ -852,18 +874,18 @@ select.vx-field:disabled {
 @supports (backdrop-filter: blur(1px)) {
   .vx-glass {
     background-color: oklch(0.953 0.0156 86.4 / 0.94);
-    backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px);
   }
 }
 
 /* The same glass in the colour of the page, for the header. */
 .vx-glass-deep {
-  background-color: oklch(0.9195 0.0169 88 / 0.92);
+  background-color: oklch(0.9195 0.0169 88 / 0.98);
 }
 
 @supports (backdrop-filter: blur(1px)) {
   .vx-glass-deep {
-    background-color: oklch(0.9195 0.0169 88 / 0.92);
+    background-color: oklch(0.9195 0.0169 88 / 0.98);
     backdrop-filter: blur(18px);
   }
 }
@@ -1081,6 +1103,11 @@ select.vx-field:disabled {
   margin: -1px;
 }
 
+/* The earlier of two versions: no colour of its own, but still ink on this paper. */
+.vx-earlier {
+  filter: grayscale(1) sepia(0.14) brightness(0.98);
+}
+
 /* The shade under a stage card, in the same light as every panel. */
 .route-card-ground {
   filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.07))
@@ -1089,7 +1116,7 @@ select.vx-field:disabled {
 
 /* A number stands on the road: a close shade where it touches and a longer one below. */
 .route-station-rim {
-  filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.22)) drop-shadow(0 4px 5px oklch(0 0 0 / 0.2));
+  filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.14)) drop-shadow(0 4px 5px oklch(0 0 0 / 0.12));
 }
 
 /* Things set into the page: the overview band, a field to type in, the slot a switch slides in. */

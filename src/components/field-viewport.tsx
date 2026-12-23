@@ -360,7 +360,7 @@ export function FieldViewport({
   return (
     <div ref={root} data-field className={`relative flex min-h-0 min-w-0 flex-col ${className}`}>
       {overview === undefined ? null : (
-        <div data-field-overview className="border-b border-hairline bg-surface px-4 py-2.5">
+        <div data-field-overview className="border-b border-hairline bg-surface px-5 py-2.5 md:px-4">
           {overview}
         </div>
       )}
