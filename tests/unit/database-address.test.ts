@@ -24,8 +24,8 @@ describe('which database the site talks to', () => {
     const found = databaseAddresses({
       ...VERCEL,
       ...OLD,
-      VEX_DATABASE_URL: DIRECT,
-      VEX_DATABASE_URL_POOLED: POOLED,
+      VINDESHIEXPRESS_DATABASE_URL: DIRECT,
+      VINDESHIEXPRESS_DATABASE_URL_POOLED: POOLED,
     })
     expect(found?.direct).toBe(DIRECT)
     expect(found?.isNew).toBe(true)
@@ -43,19 +43,8 @@ describe('which database the site talks to', () => {
   })
 
   it('never mixes the new database with the old one', () => {
-    const found = databaseAddresses({ ...VERCEL, ...OLD, VEX_DATABASE_URL: DIRECT })
+    const found = databaseAddresses({ ...VERCEL, ...OLD, VINDESHIEXPRESS_DATABASE_URL: DIRECT })
     expect(found).toEqual({ app: DIRECT, direct: DIRECT, isNew: true })
-  })
-
-  it('accepts the prefix typed without its underscore', () => {
-    const found = databaseAddresses({
-      ...VERCEL,
-      ...OLD,
-      VEXDATABASE_URL: DIRECT,
-      VEXDATABASE_URL_POOLED: POOLED,
-    })
-    expect(found?.direct).toBe(DIRECT)
-    expect(found?.app).toContain('pooled.db.prisma.io')
   })
 
   it('ignores a linked database outside a deployment, so local tests cannot reach the live one', () => {
@@ -63,8 +52,8 @@ describe('which database the site talks to', () => {
       const found = databaseAddresses({
         ...OLD,
         VERCEL_ENV,
-        VEX_DATABASE_URL: DIRECT,
-        VEX_DATABASE_URL_POOLED: POOLED,
+        VINDESHIEXPRESS_DATABASE_URL: DIRECT,
+        VINDESHIEXPRESS_DATABASE_URL_POOLED: POOLED,
         DATABASE_URL_POOLED: POOLED,
       })
       expect(found?.app).toBe(OLD.DATABASE_URL)
@@ -74,13 +63,13 @@ describe('which database the site talks to', () => {
 
   it('treats a blank value as no value', () => {
     expect(databaseAddresses({ DATABASE_URL: ' ' })).toBeNull()
-    expect(databaseAddresses({ ...VERCEL, ...OLD, VEX_DATABASE_URL: '' })?.isNew).toBe(false)
+    expect(databaseAddresses({ ...VERCEL, ...OLD, VINDESHIEXPRESS_DATABASE_URL: '' })?.isNew).toBe(false)
   })
 })
 
 describe('what a build may do to the database', () => {
   const old = databaseAddresses(OLD)
-  const fresh = databaseAddresses({ ...VERCEL, VEX_DATABASE_URL: DIRECT })
+  const fresh = databaseAddresses({ ...VERCEL, VINDESHIEXPRESS_DATABASE_URL: DIRECT })
 
   it('brings production up to date, and refuses a production with no database', () => {
     expect(deployAction('production', old)).toBe('migrate')

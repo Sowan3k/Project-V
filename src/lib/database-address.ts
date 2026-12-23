@@ -3,8 +3,8 @@
  *
  * A host gives two: a pooled one for the site's queries, and a direct one for migrations. Hosts
  * name them differently, and Vercel will not let two linked databases share a name. So a new
- * database is linked beside the old one under the prefix `VEX`, and it wins as soon as it is
- * there. Unlinking it puts the site back where it was.
+ * database is linked beside the old one under the prefix `VINDESHIEXPRESS`, and it wins as soon as
+ * it is there. Unlinking it puts the site back where it was.
  *
  * It counts only inside a Vercel deployment. On a computer that has pulled Vercel's settings, the
  * tests check that `DATABASE_URL` is disposable, and must not then write to the live database.
@@ -27,11 +27,9 @@ const read = (env: Environment, name: string): string | null => {
 
 export function databaseAddresses(env: Environment): DatabaseAddresses | null {
   const deployed = env.VERCEL_ENV === 'production' || env.VERCEL_ENV === 'preview'
-  // Vercel uses a prefix exactly as it is typed, so it may come without its underscore.
-  for (const prefix of deployed ? ['VEX_', 'VEX'] : []) {
-    const linked = read(env, `${prefix}DATABASE_URL`)
-    if (linked === null) continue
-    const pooled = read(env, `${prefix}DATABASE_URL_POOLED`)
+  const linked = deployed ? read(env, 'VINDESHIEXPRESS_DATABASE_URL') : null
+  if (linked !== null) {
+    const pooled = read(env, 'VINDESHIEXPRESS_DATABASE_URL_POOLED')
     return { app: forPooler(pooled ?? linked), direct: linked, isNew: true }
   }
 

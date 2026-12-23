@@ -33,7 +33,7 @@ new theme. All three were asked for by the owner.
 **The live database moves to Prisma Postgres**, by the owner's decision, because nobody could reach
 the old Neon account. Supabase was prepared first and then dropped, because its free plan was full.
 
-- It is linked in Vercel under Storage with the prefix `VEX`, beside the old one, because Vercel
+- It is linked in Vercel under Storage with the prefix `VINDESHIEXPRESS`, beside the old one, because Vercel
   does not let two linked databases share a name. `src/lib/database-address.ts` prefers it as soon as it is
   there. Unlinking it puts the site back on the old database.
 - **Vercel now applies migrations before it builds** (`vercel-build`, `scripts/db/prepare-deploy.ts`).

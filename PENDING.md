@@ -13,9 +13,8 @@ accessibility defects were fixed along the way. Details are in `Status.md` and `
 
 ## 1. Before anyone can use it
 
-- [ ] **Link the new database before the next deploy** (added 2026-12-23). In Vercel, open the
-  project, then Storage. Create a Prisma Postgres database in US East, connect it to this project
-  for Production and Preview, and type `VEX` as the custom prefix. The build creates the tables.
+- [x] **Link the new database** (2026-12-23). It is a Prisma Postgres database, linked in Vercel under
+  Storage with the prefix `VINDESHIEXPRESS`. The build creates and updates the tables.
 - [ ] **A2. Publish the Google OAuth consent screen.** While it is in "testing", only accounts you
   whitelisted can sign in. Google Cloud console, under your account.
 - [ ] **A3. Make yourself an administrator in production.** Run `npm run admin:grant` against
