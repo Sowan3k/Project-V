@@ -62,7 +62,7 @@ export function ReviseRouteForm({
 }) {
   return (
     <Disclosure summary={t.structure.reviseRoute} className={DISCLOSURE}>
-      <form action={reviseRouteAction} className={FORM}>
+      <form id="edit-name" action={reviseRouteAction} className={`${FORM} scroll-mt-32`}>
         <FormContext locale={locale} slug={route.slug} />
         <input type="hidden" name="routeId" value={route.id} />
         <input
@@ -266,7 +266,7 @@ export function ConnectStepsForm({
 
   return (
     <Disclosure summary={t.structure.connectSteps} className={DISCLOSURE}>
-      <form action={connectStepsAction} className={FORM}>
+      <form id="edit-connect" action={connectStepsAction} className={`${FORM} scroll-mt-32`}>
         <FormContext locale={locale} slug={routeSlug} />
         <input type="hidden" name="routeId" value={structure.routeId} />
 

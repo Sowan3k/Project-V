@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import { BuildGuide, BuildStageGuide, type GuideStage } from '@/components/build-guide'
 import { AddStepForm, ContributionInvitation } from '@/components/contribute'
 import { DISCLOSURE } from '@/components/form-parts'
 import { FlagDuplicateForm } from '@/components/lifecycle'
@@ -24,6 +25,7 @@ import { RoutePassportPanel } from '@/components/trust'
 import { Disclosure } from '@/components/ui'
 import { PanelHead, Workspace } from '@/components/workspace'
 import { isLocale } from '@/i18n/config'
+import { FIRST_FACTS } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
 import { getDictionary } from '@/i18n/get-dictionary'
 import { layout, ROAD } from '@/renderer'
@@ -94,6 +96,9 @@ export default async function RoutePage({
   const view = one('view') === 'table' ? 'table' : 'map'
   const sort: StageSort = STAGE_SORTS.find((name) => name === one('sort')) ?? 'order'
   const openStep = route.steps.find((step) => step.id === one('step')) ?? null
+  // Only somebody who came from "Add a route", or asked for the guide, has this in the address.
+  const guided = one('build') === '1'
+  const adding = guided ? (FIRST_FACTS.find((kind) => kind === one('add')) ?? null) : null
 
   const [viewer, attention, facts, fields] = await Promise.all([
     currentViewer(),
@@ -103,9 +108,15 @@ export default async function RoutePage({
   ])
 
   // Changing one part of the address keeps the others, so opening a stage keeps the table.
-  const href = (change: { step?: string | null; view?: string; sort?: StageSort }) => {
-    const next = { step: openStep?.id ?? null, view, sort, ...change }
+  const href = (change: {
+    step?: string | null
+    view?: string
+    sort?: StageSort
+    build?: boolean
+  }) => {
+    const next = { step: openStep?.id ?? null, view, sort, build: guided, ...change }
     const search = new URLSearchParams()
+    if (next.build) search.set('build', '1')
     if (next.view === 'table') search.set('view', 'table')
     if (next.view === 'table' && next.sort !== 'order') search.set('sort', next.sort)
     if (next.step !== null) search.set('step', next.step)
@@ -121,6 +132,23 @@ export default async function RoutePage({
   const openIndex = ordered.findIndex((node) => node.step.id === openStep?.id)
   const openNode = ordered[openIndex]
 
+  const building = guided && viewer !== null
+  const guideStages: readonly GuideStage[] = ordered.map((node) => {
+    const step = route.steps.find((each) => each.id === node.step.id)
+    return {
+      id: node.step.id,
+      label: node.step.label,
+      ordinal: node.ordinal,
+      facts: step?.fieldCount ?? 0,
+      timed: (step?.typicalDurationDays ?? null) !== null,
+      href: `${stepHrefs[node.step.id]!}#route-step-info`,
+    }
+  })
+  const guideStage = guideStages[openIndex]
+  const structure =
+    building && guideStage?.timed === false ? await getRouteStructure(route.id) : null
+  const untimed = structure?.steps.find((step) => step.id === openStep?.id)
+
   const panel =
     openStep === null || openNode === undefined ? (
       <>
@@ -130,6 +158,16 @@ export default async function RoutePage({
           locale={locale}
           signedIn={viewer !== null}
           dictionary={t}
+          guide={
+            building ? (
+              <BuildGuide
+                stages={guideStages}
+                closeHref={href({ build: false })}
+                dictionary={t}
+              />
+            ) : null
+          }
+          guideHref={href({ build: true })}
           trust={
             <>
               <RoutePassportPanel
@@ -182,6 +220,16 @@ export default async function RoutePage({
           closeLabel={t.field.close}
         />
         <div id="route-step-info" className="scroll-mt-48 space-y-5 px-5 pt-2 pb-8">
+          {building && guideStage !== undefined ? (
+            <BuildStageGuide
+              stage={guideStage}
+              stages={guideStages}
+              adding={adding}
+              addHref={(kind) => `${href({})}&add=${kind}#add-information`}
+              overviewHref={href({ step: null, build: false })}
+              dictionary={t}
+            />
+          ) : null}
           <div className="space-y-2">
             <StageSteps ordered={ordered} index={openIndex} hrefs={stepHrefs} dictionary={t} />
             <StageConnections
@@ -198,8 +246,13 @@ export default async function RoutePage({
             route={route}
             locale={locale}
             signedIn={viewer !== null}
+            startOpen={building && (openStep.fieldCount === 0 || adding !== null)}
+            startKind={building ? adding : null}
             dictionary={t}
           />
+          {untimed === undefined ? null : (
+            <ReviseStepForm step={untimed} routeSlug={route.slug} locale={locale} dictionary={t} />
+          )}
           <StageSteps ordered={ordered} index={openIndex} hrefs={stepHrefs} dictionary={t} />
           {/* Said here too: a stage without warnings must not read as approved (invariant 12). */}
           <p className="text-meta text-ink-500">{t.trust.passport.noVerificationClaim}</p>
@@ -308,6 +361,8 @@ function RouteSummary({
   signedIn,
   trust,
   start,
+  guide,
+  guideHref,
   dictionary: t,
 }: {
   route: RouteDetail
@@ -315,10 +370,14 @@ function RouteSummary({
   signedIn: boolean
   trust: React.ReactNode
   start: React.ReactNode
+  /** Present only while somebody is building this route. */
+  guide: React.ReactNode
+  guideHref: string
   dictionary: Dictionary
 }) {
   return (
     <div className="space-y-6 px-5 pt-4 pb-6">
+      {guide}
       <div>
         <RouteAbout route={route} dictionary={t} />
         <RouteNotices route={route} dictionary={t} locale={locale} />
@@ -330,10 +389,18 @@ function RouteSummary({
           // Open on a route without stages, where adding the first one is the only thing to do.
           <Disclosure
             summary={t.route.editTitle}
-            open={route.stepCount === 0}
+            open={route.stepCount === 0 || guide !== null}
             className={DISCLOSURE}
           >
             <div className="pb-4">
+              {guide === null && route.stepCount > 0 ? (
+                <Link
+                  href={guideHref}
+                  className="inline-flex min-h-11 items-center text-meta font-medium text-brand-700 underline decoration-hairline underline-offset-2 lg:min-h-9"
+                >
+                  {t.build.guideOpen}
+                </Link>
+              ) : null}
               <AddStepForm route={route} locale={locale} dictionary={t} />
               <MaintainRoad route={route} locale={locale} dictionary={t} />
               <DuplicateFlag route={route} locale={locale} dictionary={t} />
@@ -413,7 +480,10 @@ async function MaintainRoad({
         dictionary={t}
       />
       <Disclosure summary={t.structure.reviseStep} className={DISCLOSURE}>
-        <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
+        <ul
+          id="edit-stages"
+          className="mt-2 scroll-mt-32 divide-y divide-hairline border-y border-hairline"
+        >
           {structure.steps.map((step) => (
             <li key={step.id} className="py-2">
               <p className="text-body font-medium text-ink-900">

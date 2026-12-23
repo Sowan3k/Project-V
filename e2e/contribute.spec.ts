@@ -87,20 +87,30 @@ test.describe('the contribution loop', () => {
     await expect(page).toHaveURL(/\/en\/routes\/new$/)
 
     const title = `Bangladesh to Malaysia by direct application ${randomUUID().slice(0, 6)}`
-    await page.locator('input[name="title"]').fill(title)
     await page.locator('select[name="destinationCountry"]').selectOption('MY')
+    // The first Continue may stop once to show routes that already cover this journey.
+    await expect(async () => {
+      await page.getByRole('button', { name: 'Continue' }).click({ timeout: 2_000 })
+      await expect(page.getByRole('heading', { name: 'What are its stages?' })).toBeVisible({ timeout: 2_000 })
+    }).toPass()
+    // Stages are optional here. This walk adds its own on the route.
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.locator('input[name="title"]').fill(title)
     await page.getByRole('button', { name: /^add route$/i }).click()
 
     // 2. It exists immediately. No draft, no queue, no "submitted for review".
     await expect(page).toHaveURL(/\/en\/routes\/bd-my-/)
     await expect(page.locator('[data-route-bar]').getByText(title)).toBeVisible()
-    const routeUrl = page.url()
+    const routeUrl = page.url().replace(/[?#].*$/, '')
 
     const body = (await page.locator('body').innerText()).toLowerCase()
     expect(body).not.toMatch(/pending|awaiting approval|submitted for review|under moderation/)
 
     // 3. It publishes as experimental and says so (FR-74).
     await expect(page.getByText(/experimental/i).first()).toBeVisible()
+
+    // The guide has its own walk in build-guide.spec.ts. This one uses the route as anyone would.
+    await page.goto(routeUrl)
 
     // 4. Build the road. VR-09's "Build Road" stage, in place on the route itself.
     await page.getByText(/^add a step$/i).click()

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
 import type { FieldApplicability } from '@/domain/enums'
+import { STAGE_FITS, type StageFit } from '@/domain/graph/compose'
 import {
   CHALLENGE_REASONS,
   FIELD_APPLICABILITIES,
@@ -16,6 +17,7 @@ import {
 import {
   ARCHIVE_INTENT,
   boundedOptionalText,
+  ContributionInputError,
   LIMITS,
   optionalId,
   optionalWholeNumber,
@@ -109,6 +111,18 @@ function applicabilities(form: FormData): FieldApplicability[] {
 // ── ADD ──────────────────────────────────────────────────────────────────────────────────
 
 /** FR-14: add a missing step to a route, and connect it to the road. */
+/** "instead:<step id>" as the add-a-step form sends it. Empty leaves the step unconnected. */
+function placeOf(formData: FormData): { connectAfterStepId: string | null; fit?: StageFit } {
+  const place = text(formData, 'place').trim()
+  if (place === '') return { connectAfterStepId: null }
+  const [how, stepId] = [place.slice(0, place.indexOf(':')), place.slice(place.indexOf(':') + 1)]
+  const fit = STAGE_FITS.find((known) => known === how)
+  if (fit === undefined || stepId.trim() === '') {
+    throw new ContributionInputError('place', 'Choose where the step goes from the list.')
+  }
+  return { connectAfterStepId: stepId, fit }
+}
+
 export async function addStepAction(formData: FormData): Promise<void> {
   const locale = text(formData, 'locale')
   const slug = text(formData, 'slug')
@@ -129,7 +143,11 @@ export async function addStepAction(formData: FormData): Promise<void> {
     routeId: requiredId(formData, 'routeId', 'The route'),
     label: requiredText(formData, 'label', { max: LIMITS.stepLabel, label: 'A step name' }),
     category: requiredEnum(formData, 'category', STEP_CATEGORIES, 'Step category'),
-    connectAfterStepId: optionalId(formData, 'afterStepId', 'The step this follows'),
+    ...placeOf(formData),
+    typicalDurationDays: optionalWholeNumber(formData, 'typicalDurationDays', {
+      max: MAX_TIMING_DAYS,
+      label: 'The usual length',
+    }),
     // Only meaningful when a predecessor was named. Defaulting to `sequential` here is not a
     // substitution of an unreadable value: the current form has no control for edge kind at
     // all, which is audit F6 and belongs to Phase 12E's graph authoring work.

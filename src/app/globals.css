@@ -202,6 +202,11 @@
   --color-cat-travel-line: oklch(0.603 0.194 300.4);
   --color-cat-travel-fill: oklch(0.945 0.03 300.4);
 
+  /* Any other stage. It has no place in the journey order. */
+  --color-cat-other-ink: oklch(0.29 0.07 40);
+  --color-cat-other-line: oklch(0.29 0.08 40);
+  --color-cat-other-fill: oklch(0.945 0.018 40);
+
   /* ── The road surface ──────────────────────────────────────────────────────────────────
    *
    * VR-04 draws the road as an actual carriageway — a dark ribbon of asphalt with a dashed
@@ -650,6 +655,23 @@ select.vx-field:disabled {
   opacity: 1;
 }
 
+/* A long form shows one part at a time. Without a script every part is on the page. */
+@media (scripting: enabled) {
+  [data-part][data-off] {
+    display: none;
+  }
+}
+
+.vx-build-marks [data-done],
+.vx-build-marks [aria-current] {
+  border-color: var(--color-brand-700);
+  color: var(--color-ink-900);
+}
+
+.vx-build-marks [aria-current] {
+  font-weight: 600;
+}
+
 /* Zoom buttons need a script; without one they are not offered. */
 @media (scripting: none) {
   .vx-script {
@@ -782,9 +804,29 @@ select.vx-field:disabled {
   content: '';
 }
 
+/* Too narrow for a side of its own: only the words keep a dark ground, and the flowers have an
+   open band under them. The band gives way on a short screen, so the search stays in view. */
 @media (max-width: 63.99rem) {
   .vx-hero {
-    background-image: linear-gradient(oklch(0.27 0.105 268 / 0.82), oklch(0.27 0.105 268 / 0.82));
+    --band: clamp(3rem, 100svh - 34rem, 11rem);
+    overflow: clip;
+    background-image: none;
+  }
+
+  .vx-hero-words {
+    position: relative;
+    padding-bottom: var(--band);
+  }
+
+  .vx-hero-words::before {
+    position: absolute;
+    inset: -4rem -2.5rem 0;
+    z-index: -10;
+    background-image: linear-gradient(
+      oklch(0.27 0.105 268 / 0.94) calc(100% - var(--band)),
+      transparent calc(100% - var(--band) + 2rem)
+    );
+    content: '';
   }
 }
 

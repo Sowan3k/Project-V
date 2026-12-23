@@ -30,6 +30,8 @@ export const FIELD_CATEGORIES = [
   'duration',
   'community_experience',
   'warning',
+  // Owner's decision, 2026-12-23: a route must be able to hold anything. Beyond the baseline's 11.
+  'other_information',
 ] as const
 export type FieldCategory = (typeof FIELD_CATEGORIES)[number]
 
@@ -318,6 +320,8 @@ export const STEP_CATEGORIES = [
   'funding_scholarship',
   'immigration_visa',
   'travel_departure',
+  // Owner's decision, 2026-12-23, for a stage none of the six describes.
+  'other_stage',
 ] as const
 export type StepCategory = (typeof STEP_CATEGORIES)[number]
 
