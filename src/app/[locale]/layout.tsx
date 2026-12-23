@@ -180,9 +180,7 @@ export default async function LocaleLayout({
         </a>
         <div className="relative isolate flex min-h-dvh flex-col">
           <PageGround />
-          <div className="vx-persist sticky top-0 z-40">
-            <SiteHeader dictionary={t} locale={locale} />
-          </div>
+          <SiteHeader dictionary={t} locale={locale} />
           <main id="main" className="vx-enter flex-1">
             {children}
           </main>

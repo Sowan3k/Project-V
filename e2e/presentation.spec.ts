@@ -471,6 +471,11 @@ test.describe('the phone gets a bottom tab bar, and larger screens do not', () =
     const bar = page.getByRole('navigation', { name: 'Main sections' })
     await expect(bar.locator('[aria-current="page"]')).toHaveCount(1)
     await expect(bar.locator('[aria-current="page"]')).toHaveText(/Explore/)
+
+    // The shell stays while the page changes, so the mark has to move by itself.
+    await bar.getByRole('link', { name: 'Updates' }).click()
+    await expect(page).toHaveURL(/\/updates$/)
+    await expect(bar.locator('[aria-current="page"]')).toHaveText(/Updates/)
   })
 
   /**

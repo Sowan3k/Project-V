@@ -709,6 +709,10 @@ describe('the read path stays server rendered', () => {
    *                     the contributor's own words, and shows their icon and colour as they
    *                     choose. The server renders the list, so without it the form still sends.
    *
+   *   `nav-link.tsx`    Marks the current section in the header and the phone bar. Moving between
+   *                     pages does not draw the shell again, so the server's mark alone stayed on
+   *                     the first page opened. Without the script the server's mark is right.
+   *
    *   `sortable.tsx`    Rows a reader drags or moves with the arrow keys to compare them. A
    *                     plain list in the server's order without it, and nothing is saved.
    */
@@ -717,6 +721,7 @@ describe('the read path stays server rendered', () => {
     'src/app/global-error.tsx',
     'src/components/field-viewport.tsx',
     'src/components/form-steps.tsx',
+    'src/components/nav-link.tsx',
     'src/components/own-choice.tsx',
     'src/components/page-ground.tsx',
     'src/components/sortable.tsx',

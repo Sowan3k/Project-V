@@ -453,27 +453,6 @@ a[class*='rounded-control']:active {
   transform: scale(0.985);
 }
 
-/*
- * Links underline from the left rather than switching on.
- *
- * A background-size transition on a gradient, so no layout is touched and nothing reflows.
- * Applied by opt-in class, never globally: a underline that grows is right for a navigational
- * link and wrong for the fourteen underlined words inside a paragraph of route content.
- */
-.vx-underline {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-position: 0 100%;
-  background-repeat: no-repeat;
-  background-size: 0% 1px;
-  transition: background-size 200ms cubic-bezier(0.16, 1, 0.3, 1);
-  text-decoration: none;
-}
-
-.vx-underline:hover,
-.vx-underline:focus-visible {
-  background-size: 100% 1px;
-}
-
 /* A stage answers the pointer: its box fills, and its number settles forward. */
 .route-station-hit {
   transition: fill 140ms ease;
@@ -775,17 +754,19 @@ select.vx-field:disabled {
   }
 }
 
-/* The opening band. Its linen lies under the flowers, and its words keep a plain side. */
+/* The opening band. Its words and its search lie on plain linen, and the flowers are seen whole
+   beside them: a petal showing faintly through a word looks like a stain. The linen is as wide as
+   the search, whatever the window, and it fades out behind the chart, so nothing is cut. */
 .vx-hero {
   position: relative;
-  background-image: linear-gradient(90deg, oklch(0.9195 0.0169 88 / 0.94) 30%, oklch(0.9195 0.0169 88 / 0.8) 54%, transparent 70%);
 }
 
 .vx-hero::before {
   position: absolute;
   inset: 0;
-  z-index: -20;
-  background-color: var(--color-surface-muted);
+  z-index: -10;
+  background-image: linear-gradient(90deg, var(--color-surface-muted) 50rem, transparent 55rem);
+  mask-image: linear-gradient(black calc(100% - 4rem), transparent);
   content: '';
 }
 
@@ -793,9 +774,12 @@ select.vx-field:disabled {
    open band under them. The band gives way on a short screen, so the search stays in view. */
 @media (max-width: 63.99rem) {
   .vx-hero {
-    --band: clamp(3rem, 100svh - 34rem, 11rem);
+    --band: clamp(3rem, 100svh - 35rem, 11rem);
     overflow: clip;
-    background-image: none;
+  }
+
+  .vx-hero::before {
+    content: none;
   }
 
   .vx-hero-words {
@@ -808,10 +792,16 @@ select.vx-field:disabled {
     inset: -4rem -2.5rem 0;
     z-index: -10;
     background-image: linear-gradient(
-      oklch(0.9195 0.0169 88 / 0.94) calc(100% - var(--band)),
-      transparent calc(100% - var(--band) + 2rem)
+      var(--color-surface-muted) calc(100% - var(--band)),
+      transparent calc(100% - var(--band) + 1.5rem)
     );
     content: '';
+  }
+}
+
+@media (max-height: 32rem) {
+  .vx-hero > div {
+    padding-top: 1.25rem;
   }
 }
 
@@ -874,7 +864,7 @@ select.vx-field:disabled {
 @supports (backdrop-filter: blur(1px)) {
   .vx-glass-deep {
     background-color: oklch(0.9195 0.0169 88 / 0.92);
-    backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px);
   }
 }
 

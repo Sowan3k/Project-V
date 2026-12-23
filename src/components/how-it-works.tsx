@@ -27,7 +27,7 @@ export function HowItWorksStrip({
       </ol>
       <Link
         href={`/${locale}/how-it-works`}
-        className="vx-underline text-body font-medium text-brand-700"
+        className="text-body font-medium text-brand-700 underline decoration-control underline-offset-4 hover:decoration-current"
       >
         {t.nav.howItWorks}
       </Link>

@@ -20,7 +20,7 @@ export default function ErrorBoundary({
   return (
     <PageCanvas sheet="narrow" className="py-12 sm:py-16">
       <h1 className="text-title font-semibold text-ink-900">This page did not load</h1>
-      <p className="mt-2 max-w-prose text-panel text-ink-700">
+      <p className="mt-3 max-w-prose text-panel text-ink-700">
         The fault is ours. Your saved progress is not affected.
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
