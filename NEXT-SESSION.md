@@ -4,8 +4,8 @@ Copy everything below the line into a fresh session.
 
 ---
 
-Continue work on Vindeshi Express. Read `PENDING.md` first, then the latest entry in `Status.md`
-(2026-10-17), then `Test.md` §32, then `CLAUDE.md` (kept locally, not in git), especially §6 (the
+Continue work on Vindeshi Express. Read `PENDING.md` first, then the latest entry in
+`Status.md`, then `Test.md` §32, then `CLAUDE.md` (kept locally, not in git), especially §6 (the
 25 invariants), §7 and §11.
 
 ## Where things stand
@@ -36,8 +36,8 @@ fixed. Check the latest run before starting anything.
 - **Production is never seeded.** Hypothetical routes live only on a disposable database.
 - **No proactive notifications.** The Updates page is the mechanism (§35).
 - **Severity filters, it never orders or decides relevance.** The effective date decides.
-- **The read path ships one client component** (the error boundary) and works with JavaScript
-  disabled. Every new control so far has been a plain form or a native `<details>`.
+- **The read path works with JavaScript disabled.** The client components are listed in
+  `tests/architecture/presentation.test.ts`, each with its reason. Adding one is a decision.
 
 ## Traps that cost time
 

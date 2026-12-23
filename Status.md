@@ -7,6 +7,40 @@ Read this first when starting a session, then [Phases.md](Phases.md) and [Test.m
 
 ---
 
+## Session 21: 2026-12-23
+
+By Claude Code
+
+**Goal:** let "something else" be anything, make the road feel alive, and set the whole site in one
+new theme. All three were asked for by the owner.
+
+- **A stage can have a kind of its own.** Whoever picks "Something else" names the kind and picks
+  one of sixteen icons and six colours. A study level, a route type and a piece of information can
+  be named too. The icons and colours are lists, so every choice passes the contrast checks.
+- **A length can be a range**, such as 30 to 60 days. The estimated fly window reaches the end of
+  the longest one, and it is still marked as an estimate.
+- **The road is a bundle of strands** (`src/renderer/strands.ts`). They draw together at each stage
+  and divide at a choice. A stage of three months or more has a root for each month. Nothing is
+  random and nothing knows which route it draws, so invariant 24 holds.
+- **The road moves when it is touched** (`src/components/field-motion.ts`). The strands stretch and
+  spring back, and the cards swing from their numbers. At rest the drawing is the one the server
+  sent. It keeps still for a reader who asked for less motion, and without JavaScript.
+- **The Zen Linen theme.** Linen ground, near-black buttons, one coral accent. Inter for reading,
+  Playfair Display for headings, JetBrains Mono for codes, Mina for the Bengali. It replaces
+  the white and blue look. The stage colours were refitted, because several fell under 3:1 once the
+  page stopped being white. The contrast tests now measure against both grounds.
+
+**Before this version is deployed**, the two newest migrations must be applied to the live
+database, in this order (`npm run db:deploy` applies both):
+
+1. `20261223150000_anything_else` adds two enum values.
+2. `20261223160000_own_kinds` adds two types and seven nullable columns.
+
+Neither changes a row. The second one matters most: the pages read its columns, so they fail on a
+database that does not have them. Vercel does not run migrations.
+
+---
+
 ## Session 20: 2026-12-23
 
 By Claude Code

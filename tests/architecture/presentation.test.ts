@@ -236,7 +236,7 @@ describe('the step categories are a measured palette, not a chosen one', () => {
 
   /**
    * The road segment is a graphical object rather than text, so the bar is WCAG 1.4.11's
-   * 3:1 — but it *is* a bar. A pastel road on a white page is invisible to a reader with low
+   * 3:1 — but it *is* a bar. A pastel road on a pale page is invisible to a reader with low
    * vision, and the road is the product's primary metaphor (§8.5.3).
    */
   /**
