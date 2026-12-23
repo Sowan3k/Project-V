@@ -181,8 +181,8 @@ a Prisma client extension, or a Postgres trigger.
 
 ## Built with
 
-Next.js 15 and React 19 on the App Router, TypeScript in strict mode, Prisma against Neon
-serverless Postgres, Auth.js for Google sign-in, Tailwind for styling, Vitest and Playwright for
+Next.js 15 and React 19 on the App Router, TypeScript in strict mode, Prisma against Postgres
+on Supabase, Auth.js for Google sign-in, Tailwind for styling, Vitest and Playwright for
 tests, deployed on Vercel.
 
 The route visuals are a data-driven SVG renderer built from hand-authored primitives, with no

@@ -13,9 +13,9 @@ accessibility defects were fixed along the way. Details are in `Status.md` and `
 
 ## 1. Before anyone can use it
 
-- [ ] **Apply the two newest database migrations before the next deploy** (added 2026-12-23). Run
-  `npm run db:deploy` against the live database. They are `20261223150000_anything_else` and
-  `20261223160000_own_kinds`. The new pages read the new columns and fail without them.
+- [ ] **Move the live database to Supabase before the next deploy** (added 2026-12-23). Set up a new
+  project with every migration, then change `DATABASE_URL` and `DATABASE_URL_UNPOOLED` in Vercel.
+  `.env.example` says which address goes where. The new pages fail on the old database.
 - [ ] **A2. Publish the Google OAuth consent screen.** While it is in "testing", only accounts you
   whitelisted can sign in. Google Cloud console, under your account.
 - [ ] **A3. Make yourself an administrator in production.** Run `npm run admin:grant` against
@@ -30,7 +30,7 @@ accessibility defects were fixed along the way. Details are in `Status.md` and `
 - [ ] **B2. Give a contact address** for reports, takedowns and data requests.
 - [ ] **B3. Decide how many edits an hour is normal.** There is no rate limiting yet. Give the
   numbers and an agent can build the limiter.
-- [ ] **B4. Test a Neon restore once.** The revision history is the product, and nobody has tried
+- [ ] **B4. Test a database restore once.** The revision history is the product, and nobody has tried
   restoring it.
 
 ## 3. The long one

@@ -30,14 +30,20 @@ new theme. All three were asked for by the owner.
   the white and blue look. The stage colours were refitted, because several fell under 3:1 once the
   page stopped being white. The contrast tests now measure against both grounds.
 
-**Before this version is deployed**, the two newest migrations must be applied to the live
-database, in this order (`npm run db:deploy` applies both):
+**Before this version is deployed**, the three newest migrations must be applied to the live
+database, in this order (`npm run db:deploy` applies them all):
 
 1. `20261223150000_anything_else` adds two enum values.
 2. `20261223160000_own_kinds` adds two types and seven nullable columns.
+3. `20261223180000_close_data_api` shuts the public web API that Supabase puts in front of every
+   table. On any other database it does nothing.
 
-Neither changes a row. The second one matters most: the pages read its columns, so they fail on a
+None of them changes a row. The second one matters most: the pages read its columns, so they fail on a
 database that does not have them. Vercel does not run migrations.
+
+**The live database moves to Supabase**, by the owner's decision, because nobody could reach the old
+Neon account. All 210 database tests pass there in rehearsal: a login that owns the tables but is
+not a superuser, behind a pooler in transaction mode. The privacy page names Supabase.
 
 ---
 
