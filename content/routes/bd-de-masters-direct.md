@@ -11,9 +11,15 @@ Read `../README.md` before changing anything.
 | Mechanism | `direct_admission` |
 | Target intake (test) | Winter Semester 2027/28 |
 | Worksheet status | **PARTIALLY SOURCED** — country-level facts 2026-09-02; one real programme 2026-09-02; application cost and visa-stage insurance 2026-09-03. Shortlisting, degree-recognition mechanics, admission handling and enrolment remain UNVERIFIED |
-| Last reviewed | 2026-09-02 (research pass 1) |
+| Last reviewed | 2026-12-23 (research pass 4: the visa procedure changed, see the notice below) |
 | Reviewed by | — *(no human review yet — nothing may be published on this basis)* |
 | Community confirmations | **0** — and it stays 0 until real students confirm |
+
+---
+
+> **The visa procedure changed on 2026-11-15.** The embassy ended its appointment waiting list and
+> moved student visas to an online portal. The visa rows in pass 1 that carry **SUPERSEDED** or
+> **RE-CHECK** describe the old procedure. Read *Research pass 4* before using any visa fact here.
 
 ---
 
@@ -42,10 +48,10 @@ All `official` source class. All checked **2026-09-02**. None reviewed by a huma
 | Blocked account amount is set per mission | The federal page states the amount "varies depending on the purpose of your stay" and directs applicants to "the website of the competent mission abroad" | S3 | Germany-wide rule about scope | SOURCED |
 | Other accepted financial proof | Parents' income and financial circumstances; declaration of commitment (§§66–68 AufenthG); annually renewable bank guarantee at a German bank | S3 | Germany-wide | SOURCED |
 | Official visa processing time | **"The minimum time to process your visa is approx. 4 weeks"** | S1, S2 | Bangladesh | SOURCED |
-| **Actual current waiting time** | **"current waiting times exceed 27 months"** | S1 | Bangladesh | **NEEDS-HUMAN** — see uncertainty §1 |
-| Master's application intake channel | VFS handles document intake for Master's applicants (since 02.01.2025) | S1 | Bangladesh | SOURCED |
-| Bachelor's application intake channel | Documents submitted directly to the Embassy | S1 | Bangladesh | SOURCED |
-| Appointment registration | Online registration via the Consular Services Portal required before submitting | S1 | Bangladesh | SOURCED |
+| **Actual current waiting time** | **"current waiting times exceed 27 months"** | S1 | Bangladesh | **SUPERSEDED** by pass 4: it measured a waiting list that has ended |
+| Master's application intake channel | VFS handles document intake for Master's applicants (since 02.01.2025) | S1 | Bangladesh | **RE-CHECK** (pass 4): VFS now also checks documents first |
+| Bachelor's application intake channel | Documents submitted directly to the Embassy | S1 | Bangladesh | **RE-CHECK** (pass 4) |
+| Appointment registration | Online registration via the Consular Services Portal required before submitting | S1 | Bangladesh | **SUPERSEDED** by pass 4: the whole application is now made in the portal |
 | Language proof for **visa**, English-taught programme | TOEFL or IELTS, unless the Bachelor was completed in Australia, the UK or the US | S1 | Bangladesh | SOURCED |
 | Language proof for **visa**, German-taught programme | "Zertifikat B1" with a 'good' result or higher is *recommended* | S1 | Bangladesh | SOURCED |
 | **APS certificate** | **Does NOT apply to Bangladesh.** APS exists for China (2001), Vietnam (2007) and India (2022). Not listed on the Embassy Dhaka study-visa requirements. | S5, S1 | Bangladesh | SOURCED — negative finding |
@@ -119,7 +125,8 @@ exist — not as a fact about any programme.
 
 ## Requires human confirmation before publishing
 
-- The 27-month waiting time (volatile, high-consequence).
+- The 27-month waiting time (volatile, high-consequence). **Do not publish it as current:** see
+  pass 4.
 - Everything programme-specific — none of it has been researched.
 - Whether the blocked-account amount changes for 2027; the figures verified are current as of the
   04.06.2026 page and blocked-account amounts have historically changed year to year.
@@ -281,3 +288,70 @@ admission-decision handling, enrolment, and post-arrival formalities.
 
 **Nothing from this pass has been loaded into production**, and none of it may be until a person
 reviews it (content/README.md).
+
+---
+
+## Research pass 4 — 2026-12-23 — the visa procedure changed
+
+The German Embassy in Dhaka announced a new procedure for student visas on 2026-11-15. This pass
+records what changed and which earlier facts no longer hold.
+
+### Sources added
+
+| # | Source | Published | Used for |
+|---|---|---|---|
+| S9 | German Embassy Dhaka, public statement on its Facebook page, reproduced in full by [Prothom Alo English](https://en.prothomalo.com/youth/education/rf6lsgpplu) | 2026-11-15 | The announcement in the embassy's own words |
+| S10 | [The Business Standard](https://www.tbsnews.net/bangladesh/education/german-embassy-launch-digital-student-visa-application-system-january-1602951) | 2026-11-15 | Report of the embassy's press release |
+| S11 | [The Daily Star](https://www.thedailystar.net/news/bangladesh/education/news/german-embassy-introduce-digital-student-visa-process-january-4324251) | 2026-11-15 | Report of the same press release |
+| S12 | [Bangladesh Monitor](https://www.bangladeshmonitor.com.bd/en/germany-introduces-online-student-visa-applications-scraps-previous-waiting) | 2026-11-15 | Report of the Facebook statement |
+
+**The embassy's own pages were not read in this pass.** The site showed a browser check to automated
+requests. Where a row below rests on a search engine's excerpt of an embassy page, it says so and
+stays `NEEDS-HUMAN`.
+
+### What changed
+
+| Fact | Value | Source | Applies to | Status |
+|---|---|---|---|---|
+| Where to apply | The Federal Foreign Office's Consular Services Portal (Auslandsportal), https://digital.diplo.de/ | S9, S10 | National student visas, Bachelor's and Master's | SOURCED |
+| The old waiting list | "the existing appointment waiting list under the previous system has been discontinued" | S9 | Bangladesh | SOURCED |
+| Old registrations | "registrations on the previous waiting list will not be transferred to the new system and will no longer remain valid" | S9 | Bangladesh | SOURCED |
+| Who must apply again | Everyone, "including those who have already registered and are currently on the waiting list" | S9 | Bangladesh | SOURCED |
+| Documents | Forms completed and documents uploaded online before the appointment | S9, S10 | Bangladesh | SOURCED |
+| VFS | Preliminary check of the documents | S9, S10 | Bangladesh | SOURCED |
+| The appointment | Mainly biometrics, the visa fee and any document verification still needed | S10, S11 | Bangladesh | SOURCED |
+| Families | Joint applications with family members, where applicable | S9, S10 | Bangladesh | SOURCED |
+| **When it starts** | 1 January 2027 (S10, S11). An excerpt of the embassy's FAQ says the portal opened for all student visas in mid-November 2026 | S10, S11 | Bangladesh | **CONFLICTED** |
+| **When the old list ends** | Already discontinued on 2026-11-15 (S9), or by the end of 2026 (S10, S11) | S9, S10, S11 | Bangladesh | **CONFLICTED** |
+
+### Not confirmed, and it matters
+
+Each of these came from a search engine's excerpt of an embassy page. A person must read the page.
+
+- **Only applicants with a valid admission letter can register.** If this is true, it changes the
+  order of the route. A student could not hold a place in the queue before admission.
+- **People from the old list keep an advantage** if their documents are complete. S9 does not say
+  this. One consultancy site says old registrants need not register again, which contradicts S9.
+- **PhD applicants and holders of some scholarships** use a separate category.
+- **The current waiting time.** An excerpt says nobody can tell how it will develop until after the
+  launch phase. The 27 months described the old list. No replacement number exists, and none may
+  be invented.
+
+### What this means for the route
+
+1. Do not publish "Wait for appointment eligibility, about 27 months" as a current stage. Its
+   length is unknown today. Say that it is unknown.
+2. Check the blocked-account amount, the language rules and the document checklist again. They
+   were read before the change.
+3. If the admission-letter rule is confirmed, the visa stages must come after *University
+   admission* with nothing running beside it.
+4. Once the route exists, this is a real case for a recorded change with an effective date. A
+   student who follows the route would see what changed and when.
+
+### To finish this pass
+
+A person opens the embassy's [study visa page](https://dhaka.diplo.de/bd-en/service/2685884-2685884)
+and its [student FAQ](https://dhaka.diplo.de/bd-en/service/2689586-2689586), then settles the two
+`CONFLICTED` rows and the four points above.
+
+**Nothing from this pass has been loaded into any database.**

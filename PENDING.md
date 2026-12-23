@@ -35,7 +35,9 @@ accessibility defects were fixed along the way. Details are in `Status.md` and `
 ## 3. The long one
 
 - [ ] **C1. Research the launch routes:** Germany first, then Australia, USA and Malaysia. This is
-  Gate 2, and it is weeks of work.
+  Gate 2, and it is weeks of work. **Germany's visa procedure changed on 2026-11-15.** Read the
+  embassy's study visa page and student FAQ in a browser, then settle the open rows in research
+  pass 4 of `content/routes/bd-de-masters-direct.md`.
 - [ ] **C2. Watch one Bangladeshi student who has never seen the site read a route.**
 - [ ] **C3. Review the screenshots against the mockups (Gate 4).** CI now makes the contact sheet
   on every push to main. Open the latest CI run on the Actions tab, download the
