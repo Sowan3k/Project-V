@@ -33,17 +33,19 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
       <section className="vx-hero pb-32">
         <PageCanvas sheet="none" className="pt-10 sm:pt-16">
           <div className="@container">
-            <h1
-              lang="bn"
-              className="font-bengali text-display leading-tight font-bold text-balance text-surface"
-            >
-              {t.landing.headlineBn}
-            </h1>
-            <p className="mt-3 max-w-prose text-panel text-white/85">{t.landing.headline}</p>
+            <div className="vx-hero-words">
+              <h1
+                lang="bn"
+                className="font-bengali text-display leading-tight font-bold text-balance text-surface"
+              >
+                {t.landing.headlineBn}
+              </h1>
+              <p className="mt-3 max-w-prose text-panel text-white/85">{t.landing.headline}</p>
+            </div>
             <form
               action={`/${locale}/routes`}
               method="get"
-              className="mt-8 grid max-w-3xl grid-cols-2 gap-x-3 gap-y-4 rounded-panel bg-surface p-4 shadow-raised sm:p-5 @xl:grid-cols-[1fr_1fr_auto] @xl:items-end"
+              className="grid max-w-3xl grid-cols-2 gap-x-3 gap-y-4 rounded-panel bg-surface p-4 shadow-raised sm:p-5 lg:mt-8 @xl:grid-cols-[1fr_1fr_auto] @xl:items-end"
             >
               {/* The headline promises routes from Bangladesh, so the search keeps to them. */}
               <input type="hidden" name="from" value="BD" />

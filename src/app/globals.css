@@ -782,9 +782,29 @@ select.vx-field:disabled {
   content: '';
 }
 
+/* Too narrow for a side of its own: only the words keep a dark ground, and the flowers have an
+   open band under them. The band gives way on a short screen, so the search stays in view. */
 @media (max-width: 63.99rem) {
   .vx-hero {
-    background-image: linear-gradient(oklch(0.27 0.105 268 / 0.82), oklch(0.27 0.105 268 / 0.82));
+    --band: clamp(3rem, 100svh - 34rem, 11rem);
+    overflow: clip;
+    background-image: none;
+  }
+
+  .vx-hero-words {
+    position: relative;
+    padding-bottom: var(--band);
+  }
+
+  .vx-hero-words::before {
+    position: absolute;
+    inset: -4rem -2.5rem 0;
+    z-index: -10;
+    background-image: linear-gradient(
+      oklch(0.27 0.105 268 / 0.94) calc(100% - var(--band)),
+      transparent calc(100% - var(--band) + 2rem)
+    );
+    content: '';
   }
 }
 
