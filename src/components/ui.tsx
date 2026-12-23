@@ -100,7 +100,7 @@ export function BrandLockup({
 /* ── Panel ─────────────────────────────────────────────────────────────────────────────── */
 
 /**
- * The recurring container: a white surface with a hairline edge and the lightest possible
+ * The recurring container: a paper surface with a hairline edge and the lightest possible
  * lift. Every mockup is built out of these.
  *
  * `tone="sunken"` sits the panel on the page ground instead of above it, for regions that
