@@ -4,9 +4,10 @@ import { notFound } from 'next/navigation'
 import { BuildOutline } from '@/components/build-guide'
 import { FormSteps } from '@/components/form-steps'
 import { PageCanvas } from '@/components/layout'
+import { OwnChoice } from '@/components/own-choice'
 import { StagePicker } from '@/components/stage-picker'
 import { buttonClass, FormField, inputClass, LinkButton } from '@/components/ui'
-import { ROUTE_MECHANISMS, STUDY_LEVELS } from '@/domain/enums'
+import { ROUTE_MECHANISMS, RouteMechanism, STUDY_LEVELS, StudyLevel } from '@/domain/enums'
 import { isLocale } from '@/i18n/config'
 import { getDictionary } from '@/i18n/get-dictionary'
 import { LIMITS } from '@/lib/contribution-input'
@@ -126,25 +127,37 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
                     {countries}
                   </select>
                 </FormField>
-                <FormField label={t.search.studyLevel}>
-                  <select name="studyLevel" className={INPUT}>
-                    {STUDY_LEVELS.map((level) => (
-                      <option key={level} value={level}>
-                        {t.studyLevel[level]}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-                <FormField label={t.search.mechanism}>
-                  <select name="mechanism" className={INPUT} defaultValue="">
-                    <option value="">{t.search.any}</option>
-                    {ROUTE_MECHANISMS.map((mechanism) => (
-                      <option key={mechanism} value={mechanism}>
-                        {t.routeMechanism[mechanism]}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
+                {/* Each keeps its own column, so the words for "other" open under their list. */}
+                <div className="grid content-start gap-6">
+                  <OwnChoice
+                    name="studyLevel"
+                    label={t.search.studyLevel}
+                    choices={STUDY_LEVELS.map((value) => ({ value, label: t.studyLevel[value] }))}
+                    defaultValue={STUDY_LEVELS[0]}
+                    own={{
+                      value: StudyLevel.other,
+                      name: 'studyLevelName',
+                      label: t.own.level,
+                      hint: t.own.levelHint,
+                    }}
+                    className={INPUT}
+                  />
+                </div>
+                <div className="grid content-start gap-6">
+                  <OwnChoice
+                    name="mechanism"
+                    label={t.search.mechanism}
+                    choices={ROUTE_MECHANISMS.map((value) => ({ value, label: t.routeMechanism[value] }))}
+                    empty={{ label: t.search.any, allowed: true }}
+                    own={{
+                      value: RouteMechanism.other_mechanism,
+                      name: 'mechanismName',
+                      label: t.own.mechanism,
+                      hint: t.own.mechanismHint,
+                    }}
+                    className={INPUT}
+                  />
+                </div>
               </div>
               <div
                 data-similar

@@ -9,6 +9,7 @@ import { buildTimeline } from '@/domain/graph/order'
 import type { GraphStep, RouteGraph } from '@/domain/graph/types'
 import { RECENT_ACTIVITY_WINDOW_DAYS, snapshotCautions } from '@/domain/trust'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { levelName, mechanismName } from '@/i18n/own-names'
 import { countryName } from '@/lib/country-name'
 import { layout, Ribbon, RIBBON_NARROW } from '@/renderer'
 import type { RibbonSignals, RouteSummary } from '@/server/routes/read'
@@ -218,10 +219,12 @@ export function RouteRibbon({
           {titled ? <p className="text-meta text-ink-700">{route.title}</p> : null}
           <p className="text-meta text-ink-700">
             {[
-              t.studyLevel[route.studyLevel],
-              ...(route.mechanism === null ? [] : [t.routeMechanism[route.mechanism]]),
+              levelName(route, t),
+              mechanismName(route, t),
               t.route.stepCount(route.stepCount),
-            ].join(' · ')}
+            ]
+              .filter((part) => part !== null)
+              .join(' · ')}
           </p>
           <p className="text-micro text-ink-500">
             <span>{t.routeLifecycle[route.trust.lifecycleState]}</span>

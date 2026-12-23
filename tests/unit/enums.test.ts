@@ -11,6 +11,8 @@ import {
   DOMAIN_ENUMS,
   FIELD_CATEGORIES,
   LINK_TRUST_CLASSES,
+  OWN_KIND_ICONS,
+  OWN_KIND_TONES,
   JOURNEY_STEP_STATUSES,
   REPORT_OUTCOMES,
   ROUTE_CHANGE_KINDS,
@@ -113,6 +115,8 @@ describe('domain vocabulary matches the requirements baseline', () => {
         ROUTE_MECHANISMS,
         STEP_EDGE_KINDS,
         STEP_CATEGORIES,
+        OWN_KIND_ICONS,
+        OWN_KIND_TONES,
         FIELD_CATEGORIES,
         SOURCE_CLASSES,
         ROUTE_LIFECYCLE_STATES,
@@ -127,6 +131,6 @@ describe('domain vocabulary matches the requirements baseline', () => {
         FOLLOWER_CHANGE_STANCES,
       ]),
     )
-    expect(Object.keys(DOMAIN_ENUMS)).toHaveLength(17)
+    expect(Object.keys(DOMAIN_ENUMS)).toHaveLength(19)
   })
 })

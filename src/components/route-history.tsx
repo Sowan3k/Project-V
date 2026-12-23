@@ -9,6 +9,7 @@ const LONG_VALUE = 170
 /** What was edited, in words. A field is named by its category. */
 function subjectOf(entry: HistoryEntry, t: Dictionary): string {
   if (entry.kind !== 'field') return t.route.historyKind[entry.kind]
+  if (entry.ownName) return entry.ownName
   const categories: Readonly<Record<string, string>> = t.fieldCategory
   return categories[entry.subject] ?? t.route.historyKind.field
 }

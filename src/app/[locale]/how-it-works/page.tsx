@@ -156,7 +156,7 @@ function LongestStep({
 }: {
   graph: Parameters<typeof layout>[0]
   label: (step: string, length: string) => string
-  duration: (days: number) => string
+  duration: (days: number, longest?: number | null) => string
 }) {
   const frame = layout(graph, RIBBON)
   const longest = frame.nodes
@@ -177,7 +177,7 @@ function LongestStep({
         className={`block ${right ? 'text-right' : ''}`}
         style={right ? { paddingRight: `${100 - at}%` } : { paddingLeft: `${at}%` }}
       >
-        {label(longest.step.label, duration(longest.step.typicalDurationDays))}
+        {label(longest.step.label, duration(longest.step.typicalDurationDays, longest.step.longestDurationDays))}
       </span>
     </p>
   )

@@ -326,6 +326,34 @@ export const STEP_CATEGORIES = [
 export type StepCategory = (typeof STEP_CATEGORIES)[number]
 
 /**
+ * How a stage of kind `other_stage` looks. Its contributor names it and picks one icon and one
+ * colour, from lists rather than freely, so every choice is legible and passes the palette's
+ * contrast checks (owner's decision, 2026-12-23).
+ */
+export const OWN_KIND_ICONS = [
+  'icon_pin',
+  'icon_exam',
+  'icon_interview',
+  'icon_work',
+  'icon_office',
+  'icon_home',
+  'icon_health',
+  'icon_calendar',
+  'icon_waiting',
+  'icon_letter',
+  'icon_phone',
+  'icon_payment',
+  'icon_online',
+  'icon_photo',
+  'icon_book',
+  'icon_people',
+] as const
+export type OwnKindIcon = (typeof OWN_KIND_ICONS)[number]
+
+export const OWN_KIND_TONES = ['tone_brown', 'tone_plum', 'tone_navy', 'tone_olive', 'tone_gold', 'tone_grey'] as const
+export type OwnKindTone = (typeof OWN_KIND_TONES)[number]
+
+/**
  * Builds a value map from a literal array, so code can compare against an enum value
  * without writing the literal.
  *
@@ -365,6 +393,8 @@ export const DOMAIN_ENUMS = {
   RouteMechanism: ROUTE_MECHANISMS,
   StepEdgeKind: STEP_EDGE_KINDS,
   StepCategory: STEP_CATEGORIES,
+  OwnKindIcon: OWN_KIND_ICONS,
+  OwnKindTone: OWN_KIND_TONES,
   FieldCategory: FIELD_CATEGORIES,
   SourceClass: SOURCE_CLASSES,
   RouteLifecycleState: ROUTE_LIFECYCLE_STATES,

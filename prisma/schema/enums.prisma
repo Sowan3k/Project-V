@@ -39,6 +39,34 @@ enum StepCategory {
   other_stage
 }
 
+enum OwnKindIcon {
+  icon_pin
+  icon_exam
+  icon_interview
+  icon_work
+  icon_office
+  icon_home
+  icon_health
+  icon_calendar
+  icon_waiting
+  icon_letter
+  icon_phone
+  icon_payment
+  icon_online
+  icon_photo
+  icon_book
+  icon_people
+}
+
+enum OwnKindTone {
+  tone_brown
+  tone_plum
+  tone_navy
+  tone_olive
+  tone_gold
+  tone_grey
+}
+
 enum FieldCategory {
   requirement
   procedure

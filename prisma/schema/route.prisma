@@ -120,10 +120,14 @@ model Route {
   originCountry      String          @db.Char(2)
   destinationCountry String          @db.Char(2)
   studyLevel         StudyLevel
+  /// What an `other` level is, in the creator's words.
+  studyLevelName     String?
   /// Free-text period label such as "2027 autumn". Null means not intake-specific.
   intake             String?
   /// What makes this route materially different from another for the same pair (§40.1).
   mechanism          RouteMechanism?
+  /// What an `other_mechanism` is, in the creator's words.
+  mechanismName      String?
 
   /// New routes start experimental and must not look as mature as established ones
   /// (FR-11, FR-74, §18.1).
@@ -237,6 +241,10 @@ model StepRevision {
 
   label    String
   category StepCategory
+  /// How a stage of kind `other_stage` is named and drawn. Null on every other kind.
+  ownKindName String?
+  ownKindIcon OwnKindIcon?
+  ownKindTone OwnKindTone?
 
   /// Timing, which is how OVERLAP is expressed — together with non-constraining edges, and
   /// never with a position column (§20.2, §20.3). Two steps whose windows intersect are
@@ -244,6 +252,8 @@ model StepRevision {
   /// into a straight line.
   earliestStartOffsetDays Int?
   typicalDurationDays     Int?
+  /// The far end of a range that starts at `typicalDurationDays`. Null when one length was given.
+  longestDurationDays     Int?
   /// Planning aids, never promises (invariant 16, BR-18, D-30).
   hardDeadline            DateTime?
 
@@ -386,6 +396,9 @@ model FieldRevision {
 
   /// Always present: every field renders as text whatever else it carries.
   valueText String
+
+  /// What a field of category `other_information` is about. Null on every other category.
+  ownKindName String?
 
   /// Typed refinements. Present only where the category makes them meaningful, and they
   /// exist so the expected fly window and step timing can be COMPUTED rather than stored as

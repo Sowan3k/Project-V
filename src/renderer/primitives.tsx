@@ -1,6 +1,8 @@
-import { StepEdgeKind, type StepCategory } from '@/domain/enums'
+import { StepCategory, StepEdgeKind, type OwnKindIcon, type OwnKindTone } from '@/domain/enums'
+import type { GraphStep } from '@/domain/graph/types'
 
-import { CARD, DAYS_PER_MONTH, LABEL, type Density, type PlacedEdge, type PlacedNode } from './layout'
+import { above, CARD, DAYS_PER_MONTH, LABEL, type Density, type PlacedEdge, type PlacedNode } from './layout'
+import { curve, FINE, FINE_ON_ARM, knotAt, strands, taper, type Knot } from './strands'
 
 /**
  * The primitives. These are the only hand-drawn shapes in the product: every road and ribbon
@@ -73,21 +75,83 @@ export const CATEGORY_STYLE: Record<StepCategory, CategoryStyle> = {
   },
 }
 
-/** One category icon, scaled from its 24x24 grid and centred on (cx, cy). */
+/**
+ * The colours a contributor can give a stage of their own kind. Each token is written out in
+ * full, because the stylesheet leaves out a token it cannot find by name.
+ */
+export const OWN_TONE: Record<OwnKindTone, Omit<CategoryStyle, 'icon'>> = {
+  tone_brown: CATEGORY_STYLE.other_stage,
+  tone_plum: {
+    fill: 'var(--color-own-plum-fill)',
+    ink: 'var(--color-own-plum-ink)',
+    line: 'var(--color-own-plum-line)',
+  },
+  tone_navy: {
+    fill: 'var(--color-own-navy-fill)',
+    ink: 'var(--color-own-navy-ink)',
+    line: 'var(--color-own-navy-line)',
+  },
+  tone_olive: {
+    fill: 'var(--color-own-olive-fill)',
+    ink: 'var(--color-own-olive-ink)',
+    line: 'var(--color-own-olive-line)',
+  },
+  tone_gold: {
+    fill: 'var(--color-own-gold-fill)',
+    ink: 'var(--color-own-gold-ink)',
+    line: 'var(--color-own-gold-line)',
+  },
+  tone_grey: {
+    fill: 'var(--color-own-grey-fill)',
+    ink: 'var(--color-own-grey-ink)',
+    line: 'var(--color-own-grey-line)',
+  },
+}
+
+/** The icons they can give it, in the same line and on the same grid as the six above. */
+export const OWN_ICON: Record<OwnKindIcon, string> = {
+  icon_pin: CATEGORY_STYLE.other_stage.icon,
+  icon_exam: 'M16.5 3.5l4 4L8.5 19.5 3.5 20.5l1-5zM13.5 6.5l4 4M13 20.5h7.5',
+  icon_interview: 'M3.5 3.5h11v8h-6l-3 3v-3h-2zM17.5 8.5h3v8h-2v3l-3-3h-5v-2',
+  icon_work: 'M4 7.5h16A1.5 1.5 0 0 1 21.5 9v9.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 4 7.5zM8.5 7.5V4h7v3.5M2.5 13h19M12 11.5v3',
+  icon_office: 'M5 21V4.5A1.5 1.5 0 0 1 6.5 3h11A1.5 1.5 0 0 1 19 4.5V21M2.5 21h19M9 7.5h1.5M13.5 7.5H15M9 12h1.5M13.5 12H15M10 21v-4h4v4',
+  icon_home: 'M3 11.5 12 3.5l9 8M5.5 9.5V20.5h13V9.5M10 20.5v-6h4v6',
+  icon_health: 'M9 3.5h6V9h5.5v6H15v5.5H9V15H3.5V9H9z',
+  icon_calendar: 'M4.5 5h15A1.5 1.5 0 0 1 21 6.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5v-13A1.5 1.5 0 0 1 4.5 5zM3 10.5h18M8 2.5V7M16 2.5V7M8 15.5h3',
+  icon_waiting: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7.5V12l3.5 2.5',
+  icon_letter: 'M4 5h16A1.5 1.5 0 0 1 21.5 6.5v11A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 4 5zM3 6.5l9 7 9-7',
+  icon_phone: 'M5 3h4l2 5-2.5 2a12 12 0 0 0 5.5 5.5l2-2.5 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z',
+  icon_payment: 'M4 5h16A1.5 1.5 0 0 1 21.5 6.5v11A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 4 5zM2.5 10h19M6 15h4',
+  icon_online: 'M5.5 4h13A1.5 1.5 0 0 1 20 5.5V15H4V5.5A1.5 1.5 0 0 1 5.5 4zM2 19.5h20L20 15H4z',
+  icon_photo: 'M4 7h3.5l2-3h5l2 3H20a1.5 1.5 0 0 1 1.5 1.5V18a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18V8.5A1.5 1.5 0 0 1 4 7zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',
+  icon_book: 'M12 6.5C9.5 4.5 6 4 2.5 4v14.5c3.5 0 7 .5 9.5 2.5 2.5-2 6-2.5 9.5-2.5V4C18 4 14.5 4.5 12 6.5zM12 6.5V21',
+  icon_people: 'M9 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M2.5 20c0-3.5 2.5-5.5 6.5-5.5s6.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 15c2.3.7 3.5 2.5 3.5 5',
+}
+
+/** How one stage is drawn: by its kind, or as its contributor chose when the kind is their own. */
+export function stageStyle({ category, own }: Pick<GraphStep, 'category' | 'own'>): CategoryStyle {
+  const style = CATEGORY_STYLE[category]
+  if (category !== StepCategory.other_stage || !own) return style
+  return {
+    ...(own.tone === null ? style : OWN_TONE[own.tone]),
+    icon: own.icon === null ? style.icon : OWN_ICON[own.icon],
+  }
+}
+
+/** One stage's icon, scaled from its 24x24 grid and centred on (cx, cy). */
 export function CategoryIcon({
-  category,
+  style,
   cx,
   cy,
   size,
   colour,
 }: {
-  category: StepCategory
+  style: CategoryStyle
   cx: number
   cy: number
   size: number
   colour?: string
 }) {
-  const style = CATEGORY_STYLE[category]
   return (
     <g
       transform={`translate(${cx - size / 2} ${cy - size / 2}) scale(${size / 24})`}
@@ -105,13 +169,18 @@ export function CategoryIcon({
 
 /* ── The road ────────────────────────────────────────────────────────────────────────────── */
 
-const ROAD_WIDTH = 11
-const ARM_WIDTH = 8
-/** A stage's own colour, laid inside the road with a rim of it left on both sides. */
-const INLAY = 8
+/** The strand that carries the route, and the fine ones that weave about it. */
+const mainOf = ({ flow }: Density): number => (flow === 'across' ? 5 : 4)
+const THIN = 1.4
+/** How far a fine strand may leave the main one. */
+const spreadOf = ({ flow }: Density): number => (flow === 'across' ? 7.5 : 5.5)
+/** The number's wide foot on the road. */
+const FOOT = 13
 
 /** The light on a number. Each flow has its own, so a hidden drawing never lends it to a shown one. */
 const shadeId = ({ flow }: Density) => `vx-shade-${flow}`
+/** Every length of road is written once and drawn from there. `scope` is one drawing on the page. */
+export const lengthId = (scope: string, id: string) => `${scope}-${id}`
 
 export function RoadLight({ density }: { density: Density }) {
   return (
@@ -127,135 +196,136 @@ export function RoadLight({ density }: { density: Density }) {
 
 export type Arm = typeof StepEdgeKind.alternative | 'optional' | undefined
 
-const widthOf = (arm: Arm): number => (arm === undefined ? ROAD_WIDTH : ARM_WIDTH)
-const dashOf = (arm: Arm): string | undefined => (arm === 'optional' ? '10 6' : undefined)
+const dashOf = (arm: Arm): string | undefined => (arm === 'optional' ? '9 7' : undefined)
 
 /**
- * A plain length of road. One that belongs to a choice is hollow, and one that only some people
- * take is broken, so a branch never looks compulsory.
+ * The main strand. One that belongs to a choice is hollow, and one that only some people take is
+ * broken, so a branch never looks compulsory.
  */
-export function RoadLine({ path, colour, arm, faded = false }: { path: string; colour: string; arm: Arm; faded?: boolean }) {
+export function RoadLine({ href, colour, arm, density }: { href: string; colour: string; arm: Arm; density: Density }) {
   return (
-    <g fill="none" strokeOpacity={faded ? 0.4 : undefined}>
-      <path d={path} stroke={colour} strokeWidth={widthOf(arm)} strokeDasharray={dashOf(arm)} />
+    <g fill="none" strokeLinecap="round">
+      <use className="vx-strand" href={href} stroke={colour} strokeWidth={mainOf(density)} strokeDasharray={dashOf(arm)} />
       {arm === StepEdgeKind.alternative ? (
-        <path d={path} stroke="var(--color-surface)" strokeWidth={ARM_WIDTH - 3.5} strokeOpacity={1} />
+        <use className="vx-strand-hollow" href={href} stroke="var(--color-surface)" strokeWidth={mainOf(density) - 2.8} />
       ) : null}
     </g>
   )
 }
 
-/** The line a stage's own road follows. */
-function stretchPath({ station: { x, y }, stretch }: PlacedNode, across: boolean): string {
-  return across ? `M ${x} ${y} L ${x + stretch} ${y}` : `M ${x} ${y} L ${x} ${y + stretch}`
+/** One length of the bundle: the main strand, and the fine ones it draws together at both ends. */
+function Bundle({ line, href, colour, arm, density, spread, seed }: {
+  line: readonly Knot[]
+  href: string
+  colour: string
+  arm: Arm
+  density: Density
+  spread: number
+  seed: number
+}) {
+  return (
+    <>
+      <path
+        d={strands(line, arm === undefined ? FINE : FINE_ON_ARM, spread, seed).join('')}
+        fill="none"
+        stroke={colour}
+        strokeWidth={THIN}
+        strokeLinecap="round"
+        strokeDasharray={dashOf(arm)}
+      />
+      <RoadLine href={href} colour={colour} arm={arm} density={density} />
+    </>
+  )
+}
+
+/** The lengths of one drawing, by name. */
+export function RoadLengths({ edges, nodes, scope }: {
+  edges: readonly PlacedEdge[]
+  nodes: readonly PlacedNode[]
+  scope: string
+}) {
+  return (
+    <defs>
+      <g id={scope}>
+        {edges.map(({ edge, path }) => (
+          <path key={edge.id} id={lengthId(scope, edge.id)} d={path} />
+        ))}
+        {nodes.map(({ step, line }) => (
+          <path key={step.id} id={lengthId(scope, step.id)} d={curve(line)} />
+        ))}
+      </g>
+    </defs>
+  )
 }
 
 /**
- * The whole road before any stage's colour: a pale kerb with its shade on the ground, and a
- * channel sunk into it. Each layer is drawn for every length before the next layer starts, so
- * roads that meet become one surface and no edge or shade ever crosses another road.
+ * The road before any stage's colour: a pale sheath with a soft shade that keeps the strands clear
+ * of the ground, and the lengths that lead from one stage to the next.
  */
-export function RoadBed({ edges, nodes, density, armOf }: {
+export function RoadBed({ edges, density, scope }: {
   edges: readonly PlacedEdge[]
-  nodes: readonly PlacedNode[]
   density: Density
-  armOf: (node: PlacedNode) => Arm
+  scope: string
 }) {
-  const across = density.flow === 'across'
-  const stretches = nodes.map((node) => ({
-    id: node.step.id,
-    // A little long, so the next length starts on it and no seam shows.
-    path: stretchPath({ ...node, stretch: node.stretch + 1 }, across),
-    arm: armOf(node),
-    flare: undefined,
-  }))
-  const roads = edges.map(({ edge, path, arm, flare }) => ({ id: edge.id, path, arm, flare }))
-  const all = [...roads, ...stretches]
-  // A branch stage draws its own road in its own colour, so it has no channel to lie in.
-  const channel = [...roads, ...stretches.filter(({ arm }) => arm === undefined)]
-  const layer = (lengths: readonly { id: string; path: string; arm: Arm; flare: string | undefined }[], extra: number, dashed = false) =>
-    lengths.map(({ id, path, arm, flare }) => {
-      const width = widthOf(arm) + extra
-      return (
-        <g key={id} strokeWidth={width} strokeLinecap={arm === undefined ? 'round' : undefined}>
-          <path d={path} strokeDasharray={dashed ? dashOf(arm) : undefined} />
-          {flare === undefined ? null : <path d={flare} />}
-        </g>
-      )
-    })
+  const wide = spreadOf(density) * 2 + 2
   return (
-    <g aria-hidden="true" fill="none" strokeLinejoin="round">
-      <g className="vx-road-casing" strokeLinecap="round">
-        {/* Thin steps a pixel apart, which the eye reads as one soft shade. */}
-        {[14, 12, 10, 8, 6, 4].map((extra) => (
-          <g key={extra} stroke="var(--color-road-edge)" opacity={0.022} transform="translate(0 3.5)">
-            {layer(all, extra)}
-          </g>
+    <g aria-hidden="true">
+      <g className="vx-road-casing" fill="none" strokeLinecap="round">
+        {/* Wide steps, which the eye reads as one soft shade. */}
+        {[8, 4, 0].map((extra) => (
+          <use key={extra} href={`#${scope}`} stroke="var(--color-road-edge)" strokeWidth={wide + extra} opacity={0.026} transform="translate(0 4)" />
         ))}
-        <g stroke="var(--color-surface)">{layer(all, 3)}</g>
+        <use href={`#${scope}`} stroke="var(--color-surface)" strokeWidth={wide} opacity={0.86} />
       </g>
-      {/* The light comes from above, so the near wall of the channel is the dark one. */}
-      <g stroke="var(--color-road-edge)">{layer(channel, 0, true)}</g>
-      <g stroke="var(--color-road-surface)" transform="translate(0.2 0.5)">{layer(channel, -1, true)}</g>
-      <g stroke="var(--color-surface)">
-        {layer(channel.filter(({ arm }) => arm === StepEdgeKind.alternative), -3.5)}
-      </g>
+      {edges.map(({ edge, line, arm }, i) => (
+        <Bundle key={edge.id} line={line} href={`#${lengthId(scope, edge.id)}`} colour="var(--color-road-surface)" arm={arm} density={density} spread={spreadOf(density) * 0.75} seed={i} />
+      ))}
     </g>
   )
 }
 
-/** A stage's colour lying in the road: lit along its upper edge, in shade along its lower one. */
-function Inlay({ node, across, colour, faded }: { node: PlacedNode; across: boolean; colour: string; faded: boolean }) {
-  const { x, y } = node.station
-  const long = node.stretch - INLAY / 2
-  const line = (off: number) =>
-    across ? `M ${x} ${y + off} L ${x + long} ${y + off}` : `M ${x + off} ${y} L ${x + off} ${y + long}`
-  return (
-    <g fill="none" strokeLinecap="round" opacity={faded ? 0.45 : undefined}>
-      <path d={line(0)} stroke={colour} strokeWidth={INLAY} />
-      <path d={line(INLAY / 2 - 1)} stroke="var(--color-road-edge)" strokeWidth={2} strokeOpacity={0.14} />
-      <path d={line(0)} stroke="var(--color-road-line)" strokeWidth={0.75} strokeDasharray="5 9" strokeOpacity={0.6} />
-    </g>
-  )
-}
-
-/** The road a stage takes up, in its category's colour, with a post at every month. */
+/** The road a stage takes up, in its own colour, with a fine root for every month it lasts. */
 export function StageStretch({
   node,
   density,
   arm,
   faded,
+  scope,
 }: {
   node: PlacedNode
   density: Density
   arm: Arm
   faded: boolean
+  scope: string
 }) {
-  const { x, y } = node.station
   const across = density.flow === 'across'
-  const colour = CATEGORY_STYLE[node.step.category].line
+  const colour = stageStyle(node.step).line
   const months = (node.step.typicalDurationDays ?? 0) / DAYS_PER_MONTH
-  const posts = months < 3 ? 0 : Math.min(60, Math.floor(months))
-  const edge = widthOf(arm) / 2 + 3
+  const roots = months < 3 ? 0 : Math.min(60, Math.floor(months))
+  const hairs = Array.from({ length: roots }, (_, i) => {
+    const [x, y] = knotAt(node.line, (i + 1) / (months + 1)).map(Math.round) as [number, number]
+    const half = (i + 1) % 6 === 0
+    // They lean and differ a little, the same way every time.
+    const vary = ((node.ordinal * 7 + i * 5) % 9) - 4
+    const long = across ? 20 + vary + (half ? 4 : 0) : 9 + (half ? 2 : 0)
+    const lean = across ? 9 + vary : 5
+    const up = Math.round(long / 2)
+    return across
+      ? { half, tip: [x, y - long] as const, path: `M${x - lean} ${y}q${lean}-3 ${lean}-${long}` }
+      : { half, tip: [x - long, y] as const, path: `M${x} ${y - lean}q-${up} 0-${long} ${lean}` }
+  })
   return (
-    <g aria-hidden="true">
-      {arm === undefined ? (
-        <Inlay node={node} across={across} colour={colour} faded={faded} />
-      ) : (
-        <RoadLine path={stretchPath(node, across)} colour={colour} arm={arm} faded={faded} />
+    <g aria-hidden="true" opacity={faded ? 0.45 : undefined}>
+      {roots === 0 ? null : (
+        <>
+          <path d={hairs.map(({ path }) => path).join('')} fill="none" stroke={colour} strokeWidth={THIN} strokeLinecap="round" />
+          {hairs.map(({ tip: [x, y], half }, i) => (
+            <circle key={i} cx={x} cy={y} r={(across ? 2.4 : 1.7) + (half ? 1.3 : 0)} fill={colour} />
+          ))}
+        </>
       )}
-      {Array.from({ length: posts }, (_, i) => {
-        const at = (node.stretch * (i + 1)) / (months + 1)
-        const long = (i + 1) % 6 === 0 ? 9 : 5
-        return (
-          <path
-            key={i}
-            d={across ? `M ${x + at} ${y - edge} v ${-long}` : `M ${x - edge} ${y + at} h ${-long + 2}`}
-            stroke="var(--color-control)"
-            strokeWidth={1}
-          />
-        )
-      })}
+      <Bundle line={node.line} href={`#${lengthId(scope, node.step.id)}`} colour={colour} arm={arm} density={density} spread={spreadOf(density)} seed={node.ordinal} />
+      <path d={taper(node.line, across ? 58 : 34, FOOT, arm === undefined ? mainOf(density) : 1)} fill={colour} />
     </g>
   )
 }
@@ -336,15 +406,19 @@ export function Station({
 }) {
   const { station, step, card } = node
   const across = density.flow === 'across'
-  const style = CATEGORY_STYLE[step.category]
+  const style = stageStyle(step)
   const x = card.x + CARD.pad
   const right = card.x + card.width - CARD.pad
   const middle = card.y + CARD.head / 2
   const first = card.y + CARD.head + CARD.first
   const foot = first + (node.lines.length - 1) * LABEL.line + CARD.foot
-  const months = Math.round((step.typicalDurationDays ?? 0) / DAYS_PER_MONTH)
+  const months = (step.typicalDurationDays ?? 0) / DAYS_PER_MONTH
+  const over = above(months, node.captioned)
   const ink = 'var(--color-ink-900)'
   const quiet = 'var(--color-ink-500)'
+  // A name of the contributor's own can need the whole line. The start is also in the panel.
+  const start = text.start !== undefined && text.category.length + text.start.length > 25 ? undefined : text.start
+  const small = text.duration.length + (text.state?.length ?? 0) > 27 ? 12 : 14
   const ground = { node, fill: style.fill, line: style.line, selected }
 
   return (
@@ -355,7 +429,7 @@ export function Station({
     >
       <g className="vx-mid">
         {text.caption === undefined ? null : (
-          <text className="vx-field-text" x={card.x} y={across ? station.y - 30 : card.y - 9} fill={ink} fontSize={14} fontWeight={600}>
+          <text className="vx-field-text" x={card.x} y={across ? station.y - over.caption : card.y - 9} fill={ink} fontSize={14} fontWeight={600}>
             {text.caption}
           </text>
         )}
@@ -363,13 +437,13 @@ export function Station({
           <CardGround {...ground} height={card.height} />
           {card.open === card.height ? null : <CardGround {...ground} height={card.open} className="vx-near" />}
           <path d={tile(x - 4, middle - 12, 24, 24, 6)} fill={style.line} />
-          <CategoryIcon category={step.category} cx={x + 8} cy={middle} size={15} colour="var(--color-surface)" />
+          <CategoryIcon style={style} cx={x + 8} cy={middle} size={15} colour="var(--color-surface)" />
           <text x={x + 28} y={middle + 4.5} fill={style.ink} fontSize={LABEL.meta} fontWeight={600}>
             {text.category}
           </text>
-          {text.start === undefined ? null : (
+          {start === undefined ? null : (
             <text x={right} y={middle + 4.5} fill={style.ink} fontSize={LABEL.meta} textAnchor="end">
-              {text.start}
+              {start}
             </text>
           )}
           <text className="route-station-name" fill={ink} fontSize={LABEL.size} fontWeight={650}>
@@ -379,11 +453,11 @@ export function Station({
               </tspan>
             ))}
           </text>
-          <text x={x} y={foot} fill={quiet} fontSize={14} fontWeight={500}>
+          <text x={x} y={foot} fill={quiet} fontSize={small} fontWeight={500}>
             {text.duration}
           </text>
           {text.state === undefined ? null : (
-            <text x={right} y={foot} fill={style.ink} fontSize={14} fontWeight={650} textAnchor="end">
+            <text x={right} y={foot} fill={style.ink} fontSize={small} fontWeight={650} textAnchor="end">
               {text.state}
             </text>
           )}
@@ -428,7 +502,7 @@ export function Station({
       </g>
 
       {across && months >= 6 ? (
-        <text className="vx-steady-text vx-field-text" x={station.x + node.stretch / 2} y={station.y - 18} fill={ink} fontSize={15} fontWeight={650} textAnchor="middle">
+        <text className="vx-steady-text vx-field-text" x={station.x + node.stretch / 2} y={station.y - over.length} fill={ink} fontSize={15} fontWeight={650} textAnchor="middle">
           {text.duration}
         </text>
       ) : null}
@@ -478,7 +552,7 @@ export function RibbonSegment({
   selected: boolean
   faded: boolean
 }) {
-  const style = CATEGORY_STYLE[node.step.category]
+  const style = stageStyle(node.step)
   const percent = (value: number) => `${Math.round((value / extent) * 10000) / 100}%`
   const top = node.y - node.height / 2
   const size = Math.min(16, node.height - 8)
@@ -510,7 +584,7 @@ export function RibbonSegment({
       ) : null}
       {icon ? (
         <svg x={percent(node.x)} y={node.y} overflow="visible" className={share >= 0.07 ? undefined : 'hidden lg:block'}>
-          <CategoryIcon category={node.step.category} cx={0} cy={0} size={size} colour={hollow || faded ? style.ink : 'var(--color-surface)'} />
+          <CategoryIcon style={style} cx={0} cy={0} size={size} colour={hollow || faded ? style.ink : 'var(--color-surface)'} />
         </svg>
       ) : null}
     </g>

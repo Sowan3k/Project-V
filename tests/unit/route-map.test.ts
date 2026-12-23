@@ -17,8 +17,10 @@ const route: RouteSummary = {
   originCountry: 'BD',
   destinationCountry: 'DE',
   studyLevel: StudyLevel.masters,
+  studyLevelName: null,
   intake: null,
   mechanism: null,
+  mechanismName: null,
   lifecycleState: RouteLifecycleState.experimental,
   createdAt: new Date('2026-09-05T00:00:00Z'),
   graph: {

@@ -6,6 +6,8 @@ import type {
   FollowerChangeStance,
   JourneyStepStatus,
   LinkTrustClass,
+  OwnKindIcon,
+  OwnKindTone,
   ReportOutcome,
   ReportReason,
   SourceClass,
@@ -26,6 +28,13 @@ import type { StageFit } from '@/domain/graph/compose'
 import type { StarterStageId } from '@/domain/starter-stages'
 import type { LinkCautionId } from '@/domain/links'
 import type { AttentionReason, FieldGroupId, FieldSignalId, RouteCautionId } from '@/domain/trust'
+
+/** A number of days in the unit a person would say it in. */
+function lengthOf(days: number): { n: number; unit: string; words: string } {
+  const [n, unit] =
+    days < 14 ? [days, 'day'] : days < 60 ? [Math.round(days / 7), 'week'] : [Math.round(days / 30), 'month']
+  return { n, unit, words: n === 1 ? `1 ${unit}` : `${n} ${unit}s` }
+}
 
 /**
  * English interface strings.
@@ -190,7 +199,6 @@ export const en = {
     stepLabel: 'Step name',
     stepCategory: 'Kind of step',
     earliestStart: 'Earliest start, in days from the beginning',
-    typicalDuration: 'Usual length, in days',
     /** Overlapping times are the only way a route says two steps happen together (§20.2). */
     timingExplainer: 'Steps whose times overlap are drawn side by side, as work done at the same time.',
 
@@ -509,14 +517,12 @@ export const en = {
      * promise, and a bare "6 weeks" on a road reads as a commitment the platform is in no
      * position to make. The long form beside the field keeps the exact number.
      */
-    durationShort: (days: number) => {
-      if (days < 14) return days === 1 ? 'about 1 day' : `about ${days} days`
-      if (days < 60) {
-        const weeks = Math.round(days / 7)
-        return weeks === 1 ? 'about 1 week' : `about ${weeks} weeks`
-      }
-      const months = Math.round(days / 30)
-      return months === 1 ? 'about 1 month' : `about ${months} months`
+    /** A second length makes it a range: "2 to 4 months", or "3 weeks to 2 months". */
+    durationShort: (days: number, longest?: number | null) => {
+      const from = lengthOf(days)
+      const to = lengthOf(longest ?? days)
+      if (from.words === to.words) return `about ${from.words}`
+      return from.unit === to.unit ? `${from.n} to ${to.words}` : `${from.words} to ${to.words}`
     },
     startsAfter: (n: number) => `Can start about day ${n}`,
     startsAfterShort: (n: number) =>
@@ -813,6 +819,55 @@ export const en = {
   },
 
   /** The guide for somebody adding a route. It appears for nobody else. */
+  length: {
+    label: 'Usual length in days (optional)',
+    from: 'Shortest or usual length, in days',
+    between: 'to',
+    to: 'Longest length, in days',
+    hint: 'One number, or a range. For example 30 to 60.',
+  },
+
+  /** For anything the lists do not cover. The contributor names it and chooses how it looks. */
+  own: {
+    level: 'Which level?',
+    levelHint: 'For example, a diploma or a language year.',
+    mechanism: 'Which type?',
+    mechanismHint: 'For example, an exchange or a transfer.',
+    information: 'What is it about?',
+    informationHint: 'For example, interview questions.',
+    kind: 'What kind of stage is it?',
+    kindHint: 'For example, a professional exam. It shows on the stage.',
+    icon: 'Icon',
+    tone: 'Colour',
+    preview: 'It will look like this',
+    icons: {
+      icon_pin: 'Pin',
+      icon_exam: 'Exam',
+      icon_interview: 'Interview',
+      icon_work: 'Work',
+      icon_office: 'Office',
+      icon_home: 'Home',
+      icon_health: 'Health',
+      icon_calendar: 'Calendar',
+      icon_waiting: 'Waiting',
+      icon_letter: 'Letter',
+      icon_phone: 'Phone',
+      icon_payment: 'Payment',
+      icon_online: 'Online',
+      icon_photo: 'Photo',
+      icon_book: 'Book',
+      icon_people: 'People',
+    } satisfies Record<OwnKindIcon, string>,
+    tones: {
+      tone_brown: 'Brown',
+      tone_plum: 'Plum',
+      tone_navy: 'Navy',
+      tone_olive: 'Olive',
+      tone_gold: 'Gold',
+      tone_grey: 'Grey',
+    } satisfies Record<OwnKindTone, string>,
+  },
+
   build: {
     progress: 'Steps to add a route',
     next: 'Continue',
@@ -878,8 +933,7 @@ export const en = {
     moveStage: (name: string) => `Move ${name}. Use the up and down arrow keys.`,
     stageName: 'Stage name',
     stageKind: 'Kind of stage',
-    stageKindHint: 'It sets the colour and icon. Pick the closest.',
-    days: 'Usual length in days (optional)',
+    stageKindHint: 'It sets the colour and icon. For a new kind, choose “Something else”.',
     orderNote: 'They join in this order. You can change it later on the route.',
 
     guideTitle: 'Your route is live. Now add facts.',

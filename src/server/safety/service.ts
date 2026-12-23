@@ -336,6 +336,7 @@ export interface ReportedField extends ReportSummary {
   readonly stepId: string
   readonly stepLabel: string
   readonly category: FieldCategory
+  readonly ownName: string | null
   /** The current value. Null only for a field that has no revision. */
   readonly valueText: string | null
   /** Text for a person to read. A reported address must never be rendered as a link. */
@@ -375,7 +376,7 @@ async function reportedField(adminId: string, fieldId: string): Promise<Reported
         category: true,
         quarantinedAt: true,
         quarantineNote: true,
-        currentRevision: { select: { valueText: true, sourceUrl: true, createdAt: true } },
+        currentRevision: { select: { ownKindName: true, valueText: true, sourceUrl: true, createdAt: true } },
         step: {
           select: {
             id: true,
@@ -402,6 +403,7 @@ async function reportedField(adminId: string, fieldId: string): Promise<Reported
     stepId: step.id,
     stepLabel: step.currentRevision?.label ?? '',
     category: field.category,
+    ownName: currentRevision?.ownKindName ?? null,
     valueText: currentRevision?.valueText ?? null,
     sourceUrl: currentRevision?.sourceUrl ?? null,
     editedSinceReported:

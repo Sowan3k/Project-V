@@ -10,6 +10,7 @@ import { STUDY_LEVELS } from '@/domain/enums'
 import { estimatedDurationDays } from '@/domain/fly-window'
 import { isLocale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { levelName, mechanismName } from '@/i18n/own-names'
 import { getDictionary } from '@/i18n/get-dictionary'
 import { countryName } from '@/lib/country-name'
 import { Ribbon } from '@/renderer'
@@ -108,8 +109,8 @@ function TimeChart({
   locale: string
 }) {
   const kind = (route: RouteSummary) =>
-    [t.studyLevel[route.studyLevel]]
-      .concat(route.mechanism === null ? [] : t.routeMechanism[route.mechanism].toLowerCase())
+    [levelName(route, t)]
+      .concat(mechanismName(route, t)?.toLowerCase() ?? [])
       .join(', ')
   const rows = routes
     .map((route) => ({

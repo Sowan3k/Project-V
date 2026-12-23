@@ -11,8 +11,10 @@ import type {
   StepEdgeKind as StepEdgeKindT,
   StudyLevel as StudyLevelT,
 } from '@/domain/enums'
-import { StepCategory, StepEdgeKind } from '@/domain/enums'
+import { FieldCategory, RouteMechanism, StepCategory, StepEdgeKind, StudyLevel } from '@/domain/enums'
 import { joinStages, opensWithChoice, type StageFit } from '@/domain/graph/compose'
+import type { StepContent } from '@/domain/graph/content'
+import type { OwnKind } from '@/domain/graph/types'
 import { assertNoGraphCorruption } from '@/domain/graph/validate'
 import { prisma } from '@/server/db/client'
 import { runInRevisionWrite } from '@/server/write-guard'
@@ -334,18 +336,49 @@ export interface CreateRouteInput extends Change {
   readonly originCountry: string
   readonly destinationCountry: string
   readonly studyLevel: StudyLevelT
+  /** What an `other` level is. Dropped for any other level. */
+  readonly studyLevelName?: string | null
   readonly intake?: string | null
   readonly mechanism?: RouteMechanismT | null
+  readonly mechanismName?: string | null
   readonly title: string
   readonly summary?: string | null
   /** Stages in order, joined as each one's `fit` says. Published with the route or not at all. */
   readonly stages?: readonly NewStage[]
 }
 
-export interface NewStage {
+/** What a contributor says about a stage, in every write that says it. */
+export interface StageInput {
   readonly label: string
   readonly category: StepCategoryT
+  /** The name, icon and colour of a stage of their own kind. Dropped for the six named kinds. */
+  readonly own?: OwnKind | null
+  readonly earliestStartOffsetDays?: number | null
   readonly typicalDurationDays?: number | null
+  /** The far end of a range. It needs a short end, and has to be longer. */
+  readonly longestDurationDays?: number | null
+}
+
+function stageColumns(stage: StageInput): StepContent {
+  const typical = stage.typicalDurationDays ?? null
+  const longest = stage.longestDurationDays ?? null
+  if (longest !== null && (typical === null || longest < typical)) {
+    throw new GraphInputError('A range of time needs its shorter length first, then its longer one.')
+  }
+  const own = stage.category === StepCategory.other_stage ? stage.own : null
+  return {
+    label: stage.label,
+    category: stage.category,
+    earliestStartOffsetDays: stage.earliestStartOffsetDays ?? null,
+    typicalDurationDays: typical,
+    longestDurationDays: longest === typical ? null : longest,
+    ownKindName: own?.name ?? null,
+    ownKindIcon: own?.icon ?? null,
+    ownKindTone: own?.tone ?? null,
+  }
+}
+
+export interface NewStage extends StageInput {
   /** How it sits beside the stages before it. Everyone does it unless this says otherwise. */
   readonly fit?: StageFit
 }
@@ -366,8 +399,11 @@ export async function createRoute(input: CreateRouteInput): Promise<{ routeId: s
         originCountry: input.originCountry,
         destinationCountry: input.destinationCountry,
         studyLevel: input.studyLevel,
+        studyLevelName: input.studyLevel === StudyLevel.other ? (input.studyLevelName ?? null) : null,
         intake: input.intake ?? null,
         mechanism: input.mechanism ?? null,
+        mechanismName:
+          input.mechanism === RouteMechanism.other_mechanism ? (input.mechanismName ?? null) : null,
         createdById: input.actor.id,
       },
     })
@@ -394,9 +430,7 @@ export async function createRoute(input: CreateRouteInput): Promise<{ routeId: s
       const stepRevision = await tx.stepRevision.create({
         data: {
           stepId: step.id,
-          label: stage.label,
-          category: stage.category,
-          typicalDurationDays: stage.typicalDurationDays ?? null,
+          ...stageColumns(stage),
           ...attribution(input),
         },
       })
@@ -444,12 +478,8 @@ export async function reviseRoute(input: ReviseRouteInput): Promise<{ revisionId
 
 // ── Step ─────────────────────────────────────────────────────────────────────
 
-export interface AddStepInput extends Change {
+export interface AddStepInput extends Change, StageInput {
   readonly routeId: string
-  readonly label: string
-  readonly category: StepCategoryT
-  readonly earliestStartOffsetDays?: number | null
-  readonly typicalDurationDays?: number | null
 }
 
 export async function addStep(input: AddStepInput): Promise<{ stepId: string; revisionId: string }> {
@@ -458,10 +488,7 @@ export async function addStep(input: AddStepInput): Promise<{ stepId: string; re
     const revision = await tx.stepRevision.create({
       data: {
         stepId: step.id,
-        label: input.label,
-        category: input.category,
-        earliestStartOffsetDays: input.earliestStartOffsetDays ?? null,
-        typicalDurationDays: input.typicalDurationDays ?? null,
+        ...stageColumns(input),
         ...attribution(input),
       },
     })
@@ -535,10 +562,7 @@ export async function addStepWithConnection(
     const revision = await tx.stepRevision.create({
       data: {
         stepId: step.id,
-        label: input.label,
-        category: input.category,
-        earliestStartOffsetDays: input.earliestStartOffsetDays ?? null,
-        typicalDurationDays: input.typicalDurationDays ?? null,
+        ...stageColumns(input),
         ...attribution(input),
       },
     })
@@ -598,12 +622,8 @@ export async function addStepWithConnection(
   })
 }
 
-export interface ReviseStepInput extends Change {
+export interface ReviseStepInput extends Change, StageInput {
   readonly stepId: string
-  readonly label: string
-  readonly category: StepCategoryT
-  readonly earliestStartOffsetDays?: number | null
-  readonly typicalDurationDays?: number | null
   readonly basedOnRevisionId?: string | null
 }
 
@@ -619,10 +639,7 @@ export async function reviseStep(input: ReviseStepInput): Promise<{ revisionId: 
     const revision = await tx.stepRevision.create({
       data: {
         stepId: input.stepId,
-        label: input.label,
-        category: input.category,
-        earliestStartOffsetDays: input.earliestStartOffsetDays ?? null,
-        typicalDurationDays: input.typicalDurationDays ?? null,
+        ...stageColumns(input),
         previousRevisionId: basedOn,
         ...attribution(input),
       },
@@ -704,6 +721,8 @@ export async function reviseEdge(input: ReviseEdgeInput): Promise<{ revisionId: 
 // ── Field ────────────────────────────────────────────────────────────────────
 
 export interface FieldValue {
+  /** What `other_information` is about. Dropped for every named category. */
+  readonly ownName?: string | null
   readonly valueText: string
   readonly valueAmount?: Prisma.Decimal | number | null
   readonly valueCurrency?: string | null
@@ -729,7 +748,8 @@ export interface AddFieldInput extends Change, FieldValue {
   readonly category: FieldCategoryT
 }
 
-const valueColumns = (v: FieldValue) => ({
+const valueColumns = (v: FieldValue, category: FieldCategoryT) => ({
+  ownKindName: category === FieldCategory.other_information ? (v.ownName ?? null) : null,
   valueText: v.valueText,
   valueAmount: v.valueAmount ?? null,
   valueCurrency: v.valueCurrency ?? null,
@@ -749,7 +769,7 @@ export async function addField(input: AddFieldInput): Promise<{ fieldId: string;
       data: { stepId: input.stepId, category: input.category },
     })
     const revision = await tx.fieldRevision.create({
-      data: { fieldId: field.id, ...valueColumns(input), ...attribution(input) },
+      data: { fieldId: field.id, ...valueColumns(input, input.category), ...attribution(input) },
     })
     await tx.field.update({ where: { id: field.id }, data: { currentRevisionId: revision.id } })
     return { fieldId: field.id, revisionId: revision.id }
@@ -780,7 +800,7 @@ export async function reviseField(input: ReviseFieldInput): Promise<ReviseFieldR
     await lockField(tx, input.fieldId)
     const field = await tx.field.findUniqueOrThrow({
       where: { id: input.fieldId },
-      select: { currentRevisionId: true, archivedAt: true },
+      select: { currentRevisionId: true, archivedAt: true, category: true },
     })
     if (field.archivedAt !== null) {
       throw new RevisionConflictError(
@@ -796,7 +816,7 @@ export async function reviseField(input: ReviseFieldInput): Promise<ReviseFieldR
       data: {
         fieldId: input.fieldId,
         previousRevisionId: basedOn,
-        ...valueColumns(input),
+        ...valueColumns(input, field.category),
         ...attribution(input),
       },
     })

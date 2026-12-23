@@ -27,6 +27,7 @@ import { PanelHead, Workspace } from '@/components/workspace'
 import { isLocale } from '@/i18n/config'
 import { FIRST_FACTS } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { stageKindName } from '@/i18n/own-names'
 import { getDictionary } from '@/i18n/get-dictionary'
 import { layout, ROAD } from '@/renderer'
 import { currentViewer } from '@/server/auth'
@@ -192,7 +193,7 @@ export default async function RoutePage({
                 duration={
                   ordered[0].step.typicalDurationDays === null
                     ? null
-                    : t.route.durationShort(ordered[0].step.typicalDurationDays)
+                    : t.route.durationShort(ordered[0].step.typicalDurationDays, ordered[0].step.longestDurationDays)
                 }
                 href={stepHrefs[ordered[0].step.id]!}
                 dictionary={t}
@@ -206,10 +207,10 @@ export default async function RoutePage({
         <PanelHead
           title={`${openNode.ordinal}. ${openStep.label}`}
           meta={[
-            t.stepCategory[openNode.step.category],
+            stageKindName(openNode.step, t),
             openStep.typicalDurationDays === null
               ? t.route.timingUnknown
-              : t.route.durationShort(openStep.typicalDurationDays),
+              : t.route.durationShort(openStep.typicalDurationDays, openStep.longestDurationDays),
             openStep.earliestStartOffsetDays === null
               ? null
               : t.route.startsAfterShort(openStep.earliestStartOffsetDays),

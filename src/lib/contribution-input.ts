@@ -77,11 +77,16 @@ export const LIMITS = {
   title: 200,
   summary: 2000,
   stepLabel: 120,
+  /** What "something else" is. Short, because a stage card shows it on one line. */
+  ownKind: 24,
   fieldValue: 4000,
   note: 2000,
   intake: 60,
   url: 2000,
 } as const
+
+/** Ten years. A stage that takes longer is a typing mistake, not a stage. */
+export const MAX_STAGE_DAYS = 3650
 
 /** A required text value, trimmed, present and within its ceiling. */
 export function requiredText(

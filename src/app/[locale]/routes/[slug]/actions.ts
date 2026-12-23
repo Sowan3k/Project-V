@@ -10,7 +10,6 @@ import {
   FIELD_APPLICABILITIES,
   FIELD_CATEGORIES,
   SOURCE_CLASSES,
-  STEP_CATEGORIES,
   STEP_EDGE_KINDS,
   StepEdgeKind,
 } from '@/domain/enums'
@@ -19,6 +18,7 @@ import {
   boundedOptionalText,
   ContributionInputError,
   LIMITS,
+  MAX_STAGE_DAYS,
   optionalId,
   optionalWholeNumber,
   requiredEnum,
@@ -27,6 +27,7 @@ import {
   sourceUrl,
 } from '@/lib/contribution-input'
 import { text } from '@/lib/form-fields'
+import { ownName, stageKind, stageLength } from '@/lib/stage-input'
 import { currentViewer } from '@/server/auth'
 import { flagDuplicate } from '@/server/lifecycle/service'
 import {
@@ -90,14 +91,6 @@ async function requireContributor(locale: string, next: string): Promise<{ id: s
  * quieter failure than an error but a worse one: their name is on it (FR-33, invariant 11).
  */
 
-/**
- * Ten years of days.
- *
- * A ceiling rather than a judgement: step timing is a planning aid (invariant 16, BR-18,
- * D-30), and a route stage that takes longer than a decade is a typo rather than a route.
- */
-const MAX_TIMING_DAYS = 3650
-
 /** Applicability is a set, so it arrives as repeated checkbox values (FR-81). */
 function applicabilities(form: FormData): FieldApplicability[] {
   return form
@@ -142,12 +135,9 @@ export async function addStepAction(formData: FormData): Promise<void> {
     actor: { id: viewer.id },
     routeId: requiredId(formData, 'routeId', 'The route'),
     label: requiredText(formData, 'label', { max: LIMITS.stepLabel, label: 'A step name' }),
-    category: requiredEnum(formData, 'category', STEP_CATEGORIES, 'Step category'),
+    ...stageKind(formData),
     ...placeOf(formData),
-    typicalDurationDays: optionalWholeNumber(formData, 'typicalDurationDays', {
-      max: MAX_TIMING_DAYS,
-      label: 'The usual length',
-    }),
+    ...stageLength(formData),
     // Only meaningful when a predecessor was named. Defaulting to `sequential` here is not a
     // substitution of an unreadable value: the current form has no control for edge kind at
     // all, which is audit F6 and belongs to Phase 12E's graph authoring work.
@@ -172,6 +162,7 @@ export async function addFieldAction(formData: FormData): Promise<void> {
     actor: { id: viewer.id },
     stepId,
     category: requiredEnum(formData, 'category', FIELD_CATEGORIES, 'Field category'),
+    ownName: ownName(formData, 'ownName', 'The subject'),
     valueText: requiredText(formData, 'valueText', {
       max: LIMITS.fieldValue,
       label: 'The information',
@@ -213,6 +204,7 @@ export async function updateFieldAction(formData: FormData): Promise<void> {
   await reviseField({
     actor: { id: viewer.id },
     fieldId: requiredId(formData, 'fieldId', 'The field'),
+    ownName: ownName(formData, 'ownName', 'The subject'),
     basedOnRevisionId: optionalId(formData, 'basedOnRevisionId', 'The revision being corrected'),
     valueText: requiredText(formData, 'valueText', {
       max: LIMITS.fieldValue,
@@ -355,15 +347,12 @@ export async function reviseStepAction(formData: FormData): Promise<void> {
     stepId,
     basedOnRevisionId: optionalId(formData, 'basedOnRevisionId', 'The version being corrected'),
     label: requiredText(formData, 'label', { max: LIMITS.stepLabel, label: 'A step name' }),
-    category: requiredEnum(formData, 'category', STEP_CATEGORIES, 'Step category'),
+    ...stageKind(formData),
     earliestStartOffsetDays: optionalWholeNumber(formData, 'earliestStartOffsetDays', {
-      max: MAX_TIMING_DAYS,
+      max: MAX_STAGE_DAYS,
       label: 'The earliest start',
     }),
-    typicalDurationDays: optionalWholeNumber(formData, 'typicalDurationDays', {
-      max: MAX_TIMING_DAYS,
-      label: 'The typical duration',
-    }),
+    ...stageLength(formData),
     reason: boundedOptionalText(formData, 'reason', { max: LIMITS.note, label: 'The reason' }),
   })
 

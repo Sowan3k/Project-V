@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import { LinkButton } from '@/components/ui'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { levelName, mechanismName } from '@/i18n/own-names'
 import type { RouteDetail } from '@/server/routes/read'
 
 /**
@@ -44,8 +45,8 @@ export function RouteAbout({
   dictionary: Dictionary
 }) {
   const audience: ReactNode = [
-    t.studyLevel[route.studyLevel],
-    route.mechanism === null ? null : t.routeMechanism[route.mechanism],
+    levelName(route, t),
+    mechanismName(route, t),
     route.intake,
   ]
     .filter((part) => part !== null)

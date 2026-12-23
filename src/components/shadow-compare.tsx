@@ -61,19 +61,21 @@ function differences(
           },
         ]
       case 'step_retimed': {
-        const lasts = (days: number | null | undefined): string =>
-          days == null ? t.route.timingUnknown : t.route.durationShort(days)
+        const lasts = (step: ComparisonRow['before']): string =>
+          step?.typicalDurationDays == null
+            ? t.route.timingUnknown
+            : t.route.durationShort(step.typicalDurationDays, step.longestDurationDays)
         const starts = (days: number | null | undefined): string =>
           days == null ? t.changes.startUnknown : t.changes.startsOnDay(days)
         return [
-          ...(before?.typicalDurationDays === after?.typicalDurationDays
+          ...(lasts(before) === lasts(after)
             ? []
             : [
                 {
                   key: 'lasts',
                   mark,
-                  from: lasts(before?.typicalDurationDays),
-                  to: lasts(after?.typicalDurationDays),
+                  from: lasts(before),
+                  to: lasts(after),
                 },
               ]),
           ...(before?.earliestStartOffsetDays === after?.earliestStartOffsetDays

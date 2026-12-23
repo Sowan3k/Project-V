@@ -60,9 +60,15 @@ export function expectedFlyWindow(graph: RouteGraph, startingFrom: Date = new Da
 
   const estimatedDays = timeline.totalDays
   const earliestMonths = Math.floor(estimatedDays / 30)
+  // Where contributors gave ranges, the window has to reach the end of the longest ones.
+  const slowest = buildTimeline({
+    ...graph,
+    steps: graph.steps.map((s) => ({ ...s, typicalDurationDays: s.longestDurationDays ?? s.typicalDurationDays })),
+  }).totalDays
   const latestMonths = Math.max(
     earliestMonths + MIN_WINDOW_MONTHS,
     Math.ceil((estimatedDays * (1 + SLACK_RATIO)) / 30),
+    Math.ceil(slowest / 30),
   )
 
   return {

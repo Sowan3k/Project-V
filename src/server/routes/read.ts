@@ -8,9 +8,10 @@ import type {
   SourceClass,
   StudyLevel,
 } from '@/domain/enums'
-import { JourneyStepStatus, StepCategory, StepEdgeKind } from '@/domain/enums'
+import { JourneyStepStatus, StepEdgeKind } from '@/domain/enums'
 import { expectedFlyWindow, type FlyWindow } from '@/domain/fly-window'
 import { SEARCHABLE_LIFECYCLE_STATES } from '@/domain/lifecycle'
+import { STEP_CONTENT, stepShape, type StepContent, type StepShape } from '@/domain/graph/content'
 import type { RouteGraph } from '@/domain/graph/types'
 import { incompletenessViolations } from '@/domain/graph/validate'
 import {
@@ -51,8 +52,11 @@ export interface RouteSummary {
   readonly originCountry: string
   readonly destinationCountry: string
   readonly studyLevel: StudyLevel
+  /** What an `other` level or route type is, as its creator wrote it. */
+  readonly studyLevelName: string | null
   readonly intake: string | null
   readonly mechanism: RouteMechanism | null
+  readonly mechanismName: string | null
   readonly lifecycleState: RouteLifecycleState
   readonly createdAt: Date
   /** The graph, so the ribbon draws from the same data the road will (invariant 25). */
@@ -123,16 +127,13 @@ async function ribbonSignals(
 const NO_SIGNALS: RibbonSignals = { followerCount: 0, recentAnnouncedChanges: 0 }
 
 const toGraph = (
-  steps: { id: string; archivedAt: Date | null; currentRevision: { label: string; category: string; earliestStartOffsetDays: number | null; typicalDurationDays: number | null } | null }[],
+  steps: { id: string; archivedAt: Date | null; currentRevision: StepContent | null }[],
   edges: { id: string; fromStepId: string; toStepId: string; archivedAt: Date | null; currentRevision: { kind: string } | null }[],
 ): RouteGraph => ({
   steps: steps.map((s) => ({
     id: s.id,
-    label: s.currentRevision?.label ?? '',
-    category: (s.currentRevision?.category ?? StepCategory.documents_preparation) as RouteGraph['steps'][number]['category'],
+    ...stepShape(s.currentRevision),
     archived: s.archivedAt !== null,
-    earliestStartOffsetDays: s.currentRevision?.earliestStartOffsetDays ?? null,
-    typicalDurationDays: s.currentRevision?.typicalDurationDays ?? null,
   })),
   edges: edges.map((e) => ({
     id: e.id,
@@ -343,8 +344,10 @@ export async function searchRoutes(
       originCountry: route.originCountry,
       destinationCountry: route.destinationCountry,
       studyLevel: route.studyLevel,
+      studyLevelName: route.studyLevelName,
       intake: route.intake,
       mechanism: route.mechanism,
+      mechanismName: route.mechanismName,
       lifecycleState: route.lifecycleState,
       createdAt: route.createdAt,
       graph,
@@ -437,6 +440,8 @@ export interface FieldView {
    */
   readonly currentRevisionId: string | null
   readonly category: FieldCategory
+  /** What `other_information` is about, as its contributor wrote it. */
+  readonly ownName: string | null
   readonly valueText: string
   readonly valueAmount: string | null
   readonly valueCurrency: string | null
@@ -510,12 +515,8 @@ export interface ChallengeView {
   readonly createdAt: Date
 }
 
-export interface StepView {
+export interface StepView extends StepShape {
   readonly id: string
-  readonly label: string
-  readonly category: string
-  readonly earliestStartOffsetDays: number | null
-  readonly typicalDurationDays: number | null
   readonly hardDeadline: Date | null
   readonly fieldCount: number
 }
@@ -674,8 +675,10 @@ async function _getRouteBySlug(
     originCountry: route.originCountry,
     destinationCountry: route.destinationCountry,
     studyLevel: route.studyLevel,
+    studyLevelName: route.studyLevelName,
     intake: route.intake,
     mechanism: route.mechanism,
+    mechanismName: route.mechanismName,
     lifecycleState: route.lifecycleState,
     createdAt: route.createdAt,
     mergedInto:
@@ -703,10 +706,7 @@ async function _getRouteBySlug(
     signals,
     steps: route.steps.map((s) => ({
       id: s.id,
-      label: s.currentRevision?.label ?? '',
-      category: s.currentRevision?.category ?? StepCategory.documents_preparation,
-      earliestStartOffsetDays: s.currentRevision?.earliestStartOffsetDays ?? null,
-      typicalDurationDays: s.currentRevision?.typicalDurationDays ?? null,
+      ...stepShape(s.currentRevision),
       hardDeadline: s.currentRevision?.hardDeadline ?? null,
       fieldCount: s._count.fields,
     })),
@@ -762,6 +762,7 @@ export async function getStepFields(stepId: string): Promise<readonly FieldView[
         id: field.id,
         currentRevisionId: field.currentRevisionId,
         category: field.category,
+        ownName: current.ownKindName,
         valueText: quarantined ? '' : current.valueText,
         valueAmount: current.valueAmount?.toString() ?? null,
         valueCurrency: current.valueCurrency,
@@ -806,6 +807,8 @@ export interface AttentionItem {
   /** The step left the current road. Its fields stay in history and still count (invariant 4). */
   readonly stepArchived: boolean
   readonly category: FieldCategory
+  /** What `other_information` is about, as its contributor wrote it. */
+  readonly ownName: string | null
   /** Null when the field is quarantined: a withheld value is not repeated here either (FR-36). */
   readonly valueText: string | null
   readonly reasons: readonly AttentionReason[]
@@ -847,7 +850,7 @@ export async function routeAttention(
         reviewDueAt: true,
         quarantinedAt: true,
         step: { select: { archivedAt: true, currentRevision: { select: { label: true } } } },
-        currentRevision: { select: { valueText: true, sourceClass: true, expiresAt: true } },
+        currentRevision: { select: { ownKindName: true, valueText: true, sourceClass: true, expiresAt: true } },
         challenges: {
           where: { resolvedAt: null },
           select: {
@@ -899,6 +902,7 @@ export async function routeAttention(
       stepLabel: field.step.currentRevision?.label ?? '',
       stepArchived: field.step.archivedAt !== null,
       category: field.category,
+      ownName: current.ownKindName,
       valueText: field.quarantinedAt === null ? current.valueText : null,
       challenges: field.challenges.map((challenge) => ({
         id: challenge.id,
@@ -921,6 +925,8 @@ export interface HistoryEntry {
   readonly id: string
   readonly kind: 'route' | 'step' | 'field'
   readonly subject: string
+  /** On a piece of information of the contributor's own kind, what it is about. */
+  readonly ownName?: string | null
   readonly value: string
   readonly reason: string | null
   readonly authorHandle: string | null
@@ -979,6 +985,7 @@ export async function getRouteHistory(routeId: string, limit = 100): Promise<rea
       id: r.id,
       kind: 'field' as const,
       subject: r.field.category,
+      ownName: r.ownKindName,
       value: r.valueText,
       reason: r.reason,
       authorHandle: r.author?.handle ?? null,
@@ -1030,12 +1037,8 @@ export async function getRouteHistory(routeId: string, limit = 100): Promise<rea
  * no addition can repair — a cycle, a duplicate connection — never appear here, because the
  * revision service refuses to commit them at all (`assertNoGraphCorruption`).
  */
-export interface StructureStep {
+export interface StructureStep extends StepShape {
   readonly id: string
-  readonly label: string
-  readonly category: StepCategory
-  readonly earliestStartOffsetDays: number | null
-  readonly typicalDurationDays: number | null
   readonly archived: boolean
   /** What an edit to this step should declare it was based on (invariant 15). */
   readonly currentRevisionId: string | null
@@ -1081,14 +1084,7 @@ export async function getRouteStructure(routeId: string): Promise<RouteStructure
         id: true,
         archivedAt: true,
         currentRevisionId: true,
-        currentRevision: {
-          select: {
-            label: true,
-            category: true,
-            earliestStartOffsetDays: true,
-            typicalDurationDays: true,
-          },
-        },
+        currentRevision: { select: STEP_CONTENT },
         _count: { select: { fields: { where: { archivedAt: null } } } },
       },
       orderBy: { createdAt: 'asc' },
@@ -1109,10 +1105,7 @@ export async function getRouteStructure(routeId: string): Promise<RouteStructure
 
   const structureSteps: StructureStep[] = steps.map((step) => ({
     id: step.id,
-    label: step.currentRevision?.label ?? '',
-    category: step.currentRevision?.category ?? StepCategory.documents_preparation,
-    earliestStartOffsetDays: step.currentRevision?.earliestStartOffsetDays ?? null,
-    typicalDurationDays: step.currentRevision?.typicalDurationDays ?? null,
+    ...stepShape(step.currentRevision),
     archived: step.archivedAt !== null,
     currentRevisionId: step.currentRevisionId,
     fieldCount: step._count.fields,
@@ -1128,14 +1121,7 @@ export async function getRouteStructure(routeId: string): Promise<RouteStructure
   }))
 
   const incomplete = incompletenessViolations({
-    steps: structureSteps.map((step) => ({
-      id: step.id,
-      label: step.label,
-      category: step.category,
-      archived: step.archived,
-      earliestStartOffsetDays: step.earliestStartOffsetDays,
-      typicalDurationDays: step.typicalDurationDays,
-    })),
+    steps: structureSteps,
     edges: structureEdges,
   }).map((violation) => ({ code: violation.code, subjects: violation.subjects }))
 

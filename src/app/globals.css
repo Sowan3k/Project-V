@@ -207,6 +207,28 @@
   --color-cat-other-line: oklch(0.29 0.08 40);
   --color-cat-other-fill: oklch(0.945 0.018 40);
 
+  /* For a stage of the contributor's own kind. They pick one, and brown is the default above.
+     The icon and the name tell these apart, so their bar for distance is lower. */
+  --color-own-plum-ink: oklch(0.28 0.082 325);
+  --color-own-plum-line: oklch(0.28 0.082 325);
+  --color-own-plum-fill: oklch(0.945 0.026 325);
+
+  --color-own-navy-ink: oklch(0.38 0.095 250);
+  --color-own-navy-line: oklch(0.38 0.095 250);
+  --color-own-navy-fill: oklch(0.945 0.018 250);
+
+  --color-own-olive-ink: oklch(0.4 0.108 135);
+  --color-own-olive-line: oklch(0.4 0.108 135);
+  --color-own-olive-fill: oklch(0.945 0.03 135);
+
+  --color-own-gold-ink: oklch(0.45 0.09 74);
+  --color-own-gold-line: oklch(0.54 0.111 74);
+  --color-own-gold-fill: oklch(0.945 0.03 74);
+
+  --color-own-grey-ink: oklch(0.46 0.019 272);
+  --color-own-grey-line: oklch(0.46 0.019 272);
+  --color-own-grey-fill: oklch(0.945 0.006 272);
+
   /* ── The road surface ──────────────────────────────────────────────────────────────────
    *
    * VR-04 draws the road as an actual carriageway — a dark ribbon of asphalt with a dashed
@@ -548,11 +570,11 @@ a[class*='rounded-control']:active {
 }
 
 /* The stretch between two stages leads somewhere, and shows it. */
-.route-road-link path {
+.route-road-link use {
   transition: stroke 140ms ease;
 }
 
-.route-road-link:hover path {
+.route-road-link:hover use {
   stroke: color-mix(in oklab, var(--color-brand-500) 22%, transparent);
 }
 
@@ -1069,6 +1091,15 @@ select.vx-field:disabled {
   overflow: visible;
 }
 
+/* From far away the strands thicken, so the route still reads as one coloured line. */
+[data-level='far'] .vx-strand {
+  stroke-width: calc(4.5px / var(--z));
+}
+
+[data-level='far'] .vx-strand-hollow {
+  stroke-width: calc(1.8px / var(--z));
+}
+
 [data-level='far'] .vx-steady-text {
   font-size: calc(13px / var(--z));
 }
@@ -1119,6 +1150,9 @@ select.vx-field:disabled {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  /* The same fine strands the road is drawn with, laid lightly over every colour. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='28' fill='none' stroke='white' stroke-opacity='.26'%3E%3Cpath d='M0 14c28-14 56-14 84 0s56 14 84 0M0 10c28 16 56 16 84 0s56-16 84 0M0 18c14 9 28 9 42 0s28-9 42 0 28 9 42 0 28-9 42 0'/%3E%3C/svg%3E")
+    left center / 168px 100%;
   box-shadow:
     inset 0 1px 2px oklch(0.2 0.05 268 / 0.16),
     inset 0 -1px 1px oklch(0.2 0.05 268 / 0.1);

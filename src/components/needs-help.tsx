@@ -4,6 +4,7 @@ import { DISCLOSURE } from '@/components/form-parts'
 import { Caution } from '@/components/trust'
 import { ContributorLink, Disclosure } from '@/components/ui'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { informationName } from '@/i18n/own-names'
 import type { AttentionItem, RouteAttention } from '@/server/routes/read'
 
 /**
@@ -82,7 +83,7 @@ function Item({
   return (
     <li className="py-3 text-meta">
       <p className="text-ink-500">
-        {item.stepLabel} · {t.fieldCategory[item.category]}
+        {item.stepLabel} · {informationName(item, t)}
       </p>
       <p className="mt-0.5 line-clamp-2 text-body text-ink-900">
         {item.valueText ?? <span className="text-ink-500">{t.needsHelp.withheld}</span>}

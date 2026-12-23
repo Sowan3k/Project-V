@@ -471,7 +471,7 @@ export interface ShadowComparison {
 }
 
 function timingOf(step: GraphStep): string {
-  return `${step.earliestStartOffsetDays ?? ''}|${step.typicalDurationDays ?? ''}`
+  return `${step.earliestStartOffsetDays ?? ''}|${step.typicalDurationDays ?? ''}|${step.longestDurationDays ?? ''}`
 }
 
 /**

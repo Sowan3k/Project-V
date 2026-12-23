@@ -1,10 +1,12 @@
-import { CONTROL } from '@/components/form-parts'
+import { CONTROL, ownWords } from '@/components/form-parts'
+import { LengthFields, StageKindFields } from '@/components/own-choice'
 import { Sortable } from '@/components/sortable'
 import { buttonClass, FormField } from '@/components/ui'
-import { STEP_CATEGORIES, type StepCategory } from '@/domain/enums'
+import type { StepCategory } from '@/domain/enums'
 import { STAGE_FITS } from '@/domain/graph/compose'
 import { STARTER_STAGES } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { MAX_STAGE_DAYS } from '@/lib/contribution-input'
 
 /** Rows ready for stages of the contributor's own. A script shows them one at a time. */
 const OWN_ROWS = Array.from({ length: 12 }, (_, index) => `own-${index + 1}`)
@@ -119,23 +121,16 @@ function StageRow({
               className={CONTROL}
             />
           </FormField>
-          <FormField label={t.build.stageKind} hint={t.build.stageKindHint} size="compact">
-            <select name={`category-${id}`} defaultValue={category ?? ''} data-needed className={CONTROL}>
-              {category === null ? (
-                <option value="" disabled>
-                  {t.contribute.chooseOne}
-                </option>
-              ) : null}
-              {STEP_CATEGORIES.map((kind) => (
-                <option key={kind} value={kind}>
-                  {t.stepCategory[kind]}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label={t.build.days} size="compact">
-            <input type="number" name={`days-${id}`} min={0} max={3650} step={1} className={CONTROL} />
-          </FormField>
+          <LengthFields row={`-${id}`} max={MAX_STAGE_DAYS} className={CONTROL} words={t.length} />
+          <StageKindFields
+            row={`-${id}`}
+            label={t.build.stageKind}
+            hint={t.build.stageKindHint}
+            category={category}
+            className={CONTROL}
+            whenTicked
+            words={ownWords(t)}
+          />
         </div>
       </details>
     </li>

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 
 import { buttonClass, inputClass } from '@/components/ui'
+import type { OwnWords } from '@/components/own-choice'
 import type { RouteGraph } from '@/domain/graph/types'
+import type { Dictionary } from '@/i18n/dictionaries/en'
 import { layout, ROAD } from '@/renderer'
 
 /**
@@ -16,6 +18,11 @@ export const CONTROL = inputClass(
   'compact',
   'transition-colors hover:border-ink-700 max-lg:min-h-11',
 )
+
+/** A client component cannot be given the whole dictionary, because some of its entries are functions. */
+export function ownWords(t: Dictionary): OwnWords {
+  return { ...t.own, kinds: t.stepCategory, chooseOne: t.contribute.chooseOne }
+}
 
 export function submitClass(tone: 'primary' | 'secondary' | 'caution' = 'primary'): string {
   return buttonClass(tone, {

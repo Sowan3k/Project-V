@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { Sortable } from '@/components/sortable'
 import { STEP_CATEGORIES } from '@/domain/enums'
 import type { Dictionary } from '@/i18n/dictionaries/en'
-import { CATEGORY_STYLE, CategoryIcon, type PlacedNode } from '@/renderer'
+import { stageKindName } from '@/i18n/own-names'
+import { CategoryIcon, stageStyle, type CategoryStyle, type PlacedNode } from '@/renderer'
 
 export const STAGE_SORTS = ['order', 'time', 'start', 'category'] as const
 export type StageSort = (typeof STAGE_SORTS)[number]
@@ -20,11 +21,11 @@ export function sortStages(nodes: readonly PlacedNode[], sort: StageSort): reado
 }
 
 /** The mark a stage card wears on the road, at the same size. The word is always beside it. */
-function CategoryTile({ category }: { category: PlacedNode['step']['category'] }) {
+function CategoryTile({ style }: { style: CategoryStyle }) {
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="shrink-0">
-      <rect width="24" height="24" rx="7" fill={CATEGORY_STYLE[category].line} />
-      <CategoryIcon category={category} cx={12} cy={12} size={15} colour="var(--color-surface)" />
+      <rect width="24" height="24" rx="7" fill={style.line} />
+      <CategoryIcon style={style} cx={12} cy={12} size={15} colour="var(--color-surface)" />
     </svg>
   )
 }
@@ -115,8 +116,8 @@ export function StageTable({
             {sortStages(nodes, sort).map((node) => {
               const { step } = node
               const selected = step.id === selectedStepId
-              const category = t.stepCategoryShort[step.category]
-              const style = CATEGORY_STYLE[step.category]
+              const category = stageKindName(step, t, t.stepCategoryShort)
+              const style = stageStyle(step)
               const start =
                 step.earliestStartOffsetDays === null
                   ? words.notRecorded
@@ -124,7 +125,7 @@ export function StageTable({
               const time =
                 step.typicalDurationDays === null
                   ? words.notRecorded
-                  : t.route.durationShort(step.typicalDurationDays)
+                  : t.route.durationShort(step.typicalDurationDays, step.longestDurationDays)
               const official = officialByStep.get(step.id) ?? 0
               return (
                 <tr
@@ -169,13 +170,13 @@ export function StageTable({
                       {step.label}
                     </Link>
                     <span className="mt-1 flex items-center gap-2 text-ink-500 @2xl:hidden">
-                      <CategoryTile category={step.category} />
+                      <CategoryTile style={style} />
                       {category}, {start}
                     </span>
                   </th>
                   <td className="hidden px-3 text-ink-700 @2xl:table-cell">
                     <span className="flex items-center gap-2">
-                      <CategoryTile category={step.category} />
+                      <CategoryTile style={style} />
                       {category}
                     </span>
                   </td>

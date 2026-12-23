@@ -17,6 +17,7 @@ import {
 } from '@/domain/trust'
 import type { FirstFact } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { informationName } from '@/i18n/own-names'
 import type { FieldView, RouteDetail, StepView } from '@/server/routes/read'
 
 /**
@@ -131,7 +132,7 @@ function FieldRow({
       id={`field-${field.id}`}
       className="-mx-3 scroll-mt-28 rounded-control px-3 py-4 transition-colors target:bg-brand-50 hover:bg-surface-muted focus-within:bg-surface-muted"
     >
-      <p className="text-meta font-medium text-ink-700">{t.fieldCategory[field.category]}</p>
+      <p className="text-meta font-medium text-ink-700">{informationName(field, t)}</p>
       {/* A withheld value never leaves the server (FR-36). */}
       {field.quarantined ? null : (
         <p data-field-value className="mt-0.5 max-w-prose text-body break-words text-ink-900">

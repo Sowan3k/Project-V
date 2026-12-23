@@ -349,6 +349,37 @@ describe('the step categories are a measured palette, not a chosen one', () => {
     )
   })
 
+  /**
+   * The colours a contributor can give a stage of their own kind. They meet the same bars as the
+   * six above. Their distance bar is lower, because such a stage also shows its own icon and name.
+   */
+  it('holds the contributor colours to the same contrast, and keeps them apart', () => {
+    const tokens = themeTokens()
+    const white = oklchToRgb(1, 0, 0)
+    const own = ['plum', 'navy', 'olive', 'gold', 'grey'].map((name) => {
+      const [ink, line, fill] = (['ink', 'line', 'fill'] as const).map((part) => {
+        const token = tokens.get(`own-${name}-${part}`)
+        if (token === undefined) throw new Error(`own-${name}-${part} missing`)
+        return token
+      })
+      return { name, ink: ink!, line: line!, fill: fill! }
+    })
+    for (const { name, ink, line, fill } of own) {
+      expect(contrast(oklchToRgb(...ink), white), `${name} ink on white`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(oklchToRgb(...ink), oklchToRgb(...fill)), `${name} ink on its fill`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(oklchToRgb(...line), white), `${name} line on white`).toBeGreaterThanOrEqual(3)
+      expect(fill[0], `${name} fill lightness`).toBe(tokens.get('cat-other-fill')?.[0])
+    }
+    const lines = [
+      ...CATEGORIES.map((c) => [c, tokens.get(`cat-${c}-line`)!] as const),
+      ...own.map(({ name, line }) => [name, line] as const),
+    ]
+    for (const [vision, matrix] of Object.entries(VISION)) {
+      const { pair, distance } = closestPair(lines, matrix)
+      expect(distance, `${vision}: ${pair}`).toBeGreaterThanOrEqual(0.07)
+    }
+  })
+
   it('would catch the one-lightness palette this replaced', () => {
     // Admission and funding at a shared lightness: green and amber, one colour to many readers.
     const before = [
@@ -660,6 +691,11 @@ describe('the read path stays server rendered', () => {
    *
    *   `form-steps.tsx`  Shows "Add a route" one part at a time. The server renders every part,
    *                     so without it the form is one page that publishes the same route.
+   *
+   *   `own-choice.tsx`  A list whose last line is "something else". The script opens the box for
+   *                     the contributor's own words, and shows their icon and colour as they
+   *                     choose. The server renders the list, so without it the form still sends.
+   *
    *   `sortable.tsx`    Rows a reader drags or moves with the arrow keys to compare them. A
    *                     plain list in the server's order without it, and nothing is saved.
    */
@@ -668,6 +704,7 @@ describe('the read path stays server rendered', () => {
     'src/app/global-error.tsx',
     'src/components/field-viewport.tsx',
     'src/components/form-steps.tsx',
+    'src/components/own-choice.tsx',
     'src/components/page-ground.tsx',
     'src/components/sortable.tsx',
     'src/components/ui/phosphor-garden.tsx',
