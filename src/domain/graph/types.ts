@@ -1,4 +1,4 @@
-import type { StepCategory, StepEdgeKind } from '@/domain/enums'
+import type { OwnKindIcon, OwnKindTone, StepCategory, StepEdgeKind } from '@/domain/enums'
 
 /**
  * The shape the graph functions operate on.
@@ -11,6 +11,13 @@ import type { StepCategory, StepEdgeKind } from '@/domain/enums'
  * derived from edges, every time (invariant 22).
  */
 
+/** What a contributor said a stage of their own kind is, and how it looks. Any part may be missing. */
+export interface OwnKind {
+  readonly name: string | null
+  readonly icon: OwnKindIcon | null
+  readonly tone: OwnKindTone | null
+}
+
 export interface GraphStep {
   readonly id: string
   readonly label: string
@@ -20,6 +27,10 @@ export interface GraphStep {
   readonly earliestStartOffsetDays: number | null
   /** Typical elapsed days. With the offset, this is what expresses overlap (§20.2). */
   readonly typicalDurationDays: number | null
+  /** Set when the length is a range. `typicalDurationDays` is then its short end. */
+  readonly longestDurationDays?: number | null
+  /** Set on a stage that is none of the six kinds. */
+  readonly own?: OwnKind | null
 }
 
 export interface GraphEdge {

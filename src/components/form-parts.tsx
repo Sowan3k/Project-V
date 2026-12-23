@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 
 import { buttonClass, inputClass } from '@/components/ui'
+import type { OwnWords } from '@/components/own-choice'
 import type { RouteGraph } from '@/domain/graph/types'
+import type { Dictionary } from '@/i18n/dictionaries/en'
 import { layout, ROAD } from '@/renderer'
 
 /**
@@ -17,6 +19,11 @@ export const CONTROL = inputClass(
   'transition-colors hover:border-ink-700 max-lg:min-h-11',
 )
 
+/** A client component cannot be given the whole dictionary, because some of its entries are functions. */
+export function ownWords(t: Dictionary): OwnWords {
+  return { ...t.own, kinds: t.stepCategory, chooseOne: t.contribute.chooseOne }
+}
+
 export function submitClass(tone: 'primary' | 'secondary' | 'caution' = 'primary'): string {
   return buttonClass(tone, {
     size: 'compact',
@@ -28,8 +35,11 @@ export function submitClass(tone: 'primary' | 'secondary' | 'caution' = 'primary
 export const DISCLOSURE =
   'open:w-full [&[open]>summary>svg]:rotate-90 [&>summary]:min-h-11 lg:[&>summary]:min-h-9 [&>summary]:hover:text-ink-900'
 
+/** One box around the answers, so a list of choices reads as one control. */
+const ROWS = 'divide-y divide-hairline overflow-hidden rounded-control border border-control'
+
 const ROW =
-  '-mx-2 flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2.5 rounded-control px-2 py-2 text-meta text-ink-900 transition-colors hover:bg-surface-muted has-checked:bg-brand-50 has-checked:ring-1 has-checked:ring-brand-500 has-checked:ring-inset lg:min-h-9 lg:py-1.5'
+  'flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2.5 px-3 py-2 text-meta text-ink-900 transition-colors hover:bg-surface-muted has-checked:bg-brand-50 has-checked:font-medium lg:min-h-9'
 
 /** One answer from a short list. The explanation shows for the selected row, or for all. */
 export function RadioRows({
@@ -47,7 +57,7 @@ export function RadioRows({
   return (
     <fieldset>
       <legend className="mb-1 text-meta font-medium text-ink-900">{legend}</legend>
-      <div className="grid gap-0.5">
+      <div className={ROWS}>
         {choices.map((choice) => (
           <label key={choice.value} className={ROW}>
             <input
@@ -59,7 +69,7 @@ export function RadioRows({
             />
             <span className="min-w-0 flex-1">{choice.title}</span>
             <span
-              className={`basis-full pl-6.5 text-ink-700 ${explainAll ? '' : 'hidden peer-checked:block'}`}
+              className={`basis-full pl-6.5 font-normal text-ink-700 ${explainAll ? '' : 'hidden peer-checked:block'}`}
             >
               {choice.description}
             </span>
@@ -68,6 +78,10 @@ export function RadioRows({
       </div>
     </fieldset>
   )
+}
+
+export function CheckRows({ children }: { children: ReactNode }) {
+  return <div className={ROWS}>{children}</div>
 }
 
 export function CheckRow({

@@ -51,24 +51,23 @@ export default async function ContributorPage({
 
   return (
     <PageCanvas sheet="narrow" className="py-10">
-      <div className="max-w-160">
-        <h1 className="text-title font-semibold tracking-tight wrap-anywhere text-ink-900">
-          {history.handle}
-        </h1>
-        {record.length === 0 ? (
-          <p className="mt-6 border-t border-hairline pt-4 text-body text-ink-900">
-            {t.contribute.newContributor}
-          </p>
-        ) : (
-          <ul className="mt-6 divide-y divide-hairline border-y border-hairline">
-            {record.map((line) => (
-              <li key={line} className="py-3 text-body text-ink-900">
-                {line}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {/* A generated code, not a name, so it keeps the reading face and its plain figures. */}
+      <h1 className="font-sans text-title font-semibold tracking-tight wrap-anywhere text-ink-900">
+        {history.handle}
+      </h1>
+      {record.length === 0 ? (
+        <p className="mt-6 border-t border-hairline pt-4 text-body text-ink-900">
+          {t.contribute.newContributor}
+        </p>
+      ) : (
+        <ul className="mt-6 divide-y divide-hairline border-y border-hairline">
+          {record.map((line) => (
+            <li key={line} className="py-3 text-body text-ink-900">
+              {line}
+            </li>
+          ))}
+        </ul>
+      )}
     </PageCanvas>
   )
 }

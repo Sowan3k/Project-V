@@ -27,8 +27,9 @@ import { PanelHead, Workspace } from '@/components/workspace'
 import { isLocale } from '@/i18n/config'
 import { FIRST_FACTS } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { stageKindName } from '@/i18n/own-names'
 import { getDictionary } from '@/i18n/get-dictionary'
-import { layout, ROAD } from '@/renderer'
+import { labelLines, layout, ROAD } from '@/renderer'
 import { currentViewer } from '@/server/auth'
 import { getRouteFacts, type OfficialFact } from '@/server/routes/facts'
 import type { RouteDetail } from '@/server/routes/read'
@@ -65,13 +66,22 @@ export async function generateMetadata({
   return { title: route.title, description: route.summary ?? t.meta.description }
 }
 
-/** A fact short enough for the map, cut at a word. */
-function shortFact(fact: OfficialFact, t: Dictionary): string {
+/** What a card on the map has room for once a reader zooms in: two lines, broken at words. */
+const FACT = { lines: 2, length: 29 } as const
+
+/** The first fact over as many lines as it needs, and the next one if a line is left. */
+function shortFacts(facts: readonly OfficialFact[], t: Dictionary): readonly string[] {
   const labels: Partial<Record<OfficialFact['category'], string>> = t.route.factLabel
-  const text = `${labels[fact.category] ?? t.fieldCategory[fact.category]}: ${fact.value}`
-  if (text.length <= 34) return text
-  const cut = text.slice(0, 34)
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 20)).replace(/[\s,;:.(–-]+$/, '')}…`
+  const shown: string[] = []
+  for (const fact of facts) {
+    const left = FACT.lines - shown.length
+    if (left === 0) break
+    const text = `${labels[fact.category] ?? t.fieldCategory[fact.category]}: ${fact.value}`
+    const lines = labelLines(text, FACT.length).map((line) => line.slice(0, FACT.length))
+    shown.push(...lines.slice(0, left))
+    if (lines.length > left) shown.push(`${shown.pop()?.replace(/[\s,;:.(–-]+$/, '') ?? ''}…`)
+  }
+  return shown
 }
 
 export default async function RoutePage({
@@ -192,7 +202,7 @@ export default async function RoutePage({
                 duration={
                   ordered[0].step.typicalDurationDays === null
                     ? null
-                    : t.route.durationShort(ordered[0].step.typicalDurationDays)
+                    : t.route.durationShort(ordered[0].step.typicalDurationDays, ordered[0].step.longestDurationDays)
                 }
                 href={stepHrefs[ordered[0].step.id]!}
                 dictionary={t}
@@ -206,10 +216,10 @@ export default async function RoutePage({
         <PanelHead
           title={`${openNode.ordinal}. ${openStep.label}`}
           meta={[
-            t.stepCategory[openNode.step.category],
+            stageKindName(openNode.step, t),
             openStep.typicalDurationDays === null
               ? t.route.timingUnknown
-              : t.route.durationShort(openStep.typicalDurationDays),
+              : t.route.durationShort(openStep.typicalDurationDays, openStep.longestDurationDays),
             openStep.earliestStartOffsetDays === null
               ? null
               : t.route.startsAfterShort(openStep.earliestStartOffsetDays),
@@ -308,7 +318,7 @@ export default async function RoutePage({
             new Map(
               [...facts.officialFacts].map(([id, list]) => [
                 id,
-                list.map((fact) => shortFact(fact, t)),
+                shortFacts(list, t),
               ]),
             )
           }

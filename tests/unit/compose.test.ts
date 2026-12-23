@@ -88,7 +88,7 @@ describe('joining a list of stages', () => {
           const road = layout(graph, density)
           expect(road.order, fits.join()).toEqual(order)
           expect(road.nodes.map((node) => node.ordinal).sort(), fits.join()).toEqual(order.map((_, i) => i + 1))
-          expect(road.edges.map((edge) => edge.path).join(), fits.join()).not.toContain('NaN')
+          expect(road.edges.flatMap((edge) => edge.line).flat().every(Number.isFinite), fits.join()).toBe(true)
         }
         // What everyone does can never be behind a stage only some need.
         const everyone = new Set(fits.flatMap((fit, i) => (fit === 'everyone' ? [i] : [])))

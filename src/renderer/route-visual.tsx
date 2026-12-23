@@ -1,10 +1,15 @@
+import { useId } from 'react'
+
 import { JourneyStepStatus, type StepCategory } from '@/domain/enums'
 import type { RouteGraph } from '@/domain/graph/types'
 
 import { layout, RIBBON_NARROW, ROAD, ROAD_NARROW, type Density, type PlacedNode } from './layout'
 import {
   RibbonSegment,
+  lengthId,
   RoadBed,
+  RoadGlint,
+  RoadLengths,
   RoadLight,
   RoadLine,
   StageStretch,
@@ -47,7 +52,7 @@ export interface RouteVisualStrings {
     readonly parallel: string
   }
   readonly progress: Readonly<Record<JourneyStepStatus, string>>
-  readonly duration: (days: number) => string
+  readonly duration: (days: number, longest?: number | null) => string
   readonly startsAfter: (days: number) => string
   /** Accessible description of the whole visual, e.g. "Route with 8 steps". */
   readonly summary: (stepCount: number) => string
@@ -64,9 +69,13 @@ export interface RouteVisualProps {
 
 const FONT = 'var(--font-sans, system-ui), system-ui, sans-serif'
 
+/** The kind of a stage in words. A contributor's own kind has its own words. */
+const kindWord = ({ step }: PlacedNode, strings: RouteVisualStrings): string =>
+  step.own?.name ?? strings.categories[step.category]
+
 /** "3. Apply for a visa — Visa — Choose one", the name of a stage everywhere it is not drawn. */
 function stageName(node: PlacedNode, strings: RouteVisualStrings): string {
-  const name = `${node.ordinal}. ${node.step.label} — ${strings.categories[node.step.category]}`
+  const name = `${node.ordinal}. ${node.step.label} — ${kindWord(node, strings)}`
   return node.relationship === undefined
     ? name
     : `${name} — ${strings.relationships[node.relationship]}`
@@ -104,6 +113,7 @@ export function Road({
   const width = Math.max(frame.width, shadow?.width ?? 0)
   const height = Math.max(frame.height, shadow?.height ?? 0)
   const across = density.flow === 'across'
+  const scope = useId()
   const progress = annotations.progressByStep
   const arms = new Map(frame.edges.map((placed) => [placed.edge.toStepId, placed.arm]))
   const arm = (node: PlacedNode) => {
@@ -129,12 +139,14 @@ export function Road({
       {shadow === null ? null : (
         <g aria-hidden="true" data-route-layer="previous">
           <title>{strings.previous}</title>
+          <RoadLengths edges={shadow.edges} nodes={shadow.nodes} scope={`${scope}-was`} />
           {shadow.edges.map((placed) => (
             <RoadLine
               key={placed.edge.id}
-              path={placed.path}
+              href={`#${lengthId(`${scope}-was`, placed.edge.id)}`}
               colour="var(--color-shadow-route)"
               arm={placed.arm}
+              density={density}
             />
           ))}
           {shadow.nodes.map((node) => (
@@ -150,18 +162,21 @@ export function Road({
       )}
 
       <RoadLight density={density} />
-      <RoadBed edges={frame.edges} nodes={frame.nodes} density={density} armOf={arm} />
+      <RoadLengths edges={frame.edges} nodes={frame.nodes} scope={scope} />
+      <RoadBed edges={frame.edges} density={density} scope={scope} />
       <g aria-hidden="true">
         {frame.nodes.map((node) => (
           <StageStretch
             key={node.step.id}
             node={node}
             density={density}
+            scope={scope}
             arm={arm(node)}
             faded={progress !== undefined && progress[node.step.id] !== JourneyStepStatus.completed}
           />
         ))}
       </g>
+      <RoadGlint scope={scope} density={density} />
 
       {/* Follow the road: the stretch between two stages opens the one it leads to. A second way
           in for a pointer, so it stays out of the tab order and the accessibility tree. */}
@@ -173,8 +188,8 @@ export function Road({
             return href === undefined || to === undefined ? null : (
               <a key={placed.edge.id} href={href} tabIndex={-1} className="route-road-link">
                 <title>{`${to.ordinal}. ${to.step.label}`}</title>
-                <path
-                  d={placed.path}
+                <use
+                  href={`#${lengthId(scope, placed.edge.id)}`}
                   fill="none"
                   stroke="transparent"
                   strokeWidth={24}
@@ -189,7 +204,7 @@ export function Road({
       {frame.nodes.map((node) => {
         const id = node.step.id
         const { typicalDurationDays: days, earliestStartOffsetDays: offset } = node.step
-        const duration = days === null ? strings.timingUnknown : strings.duration(days)
+        const duration = days === null ? strings.timingUnknown : strings.duration(days, node.step.longestDurationDays)
         const start = offset === null ? undefined : strings.startsAfter(offset)
         const selected = selectedStepId === id
         const state = stateOf(id, annotations, strings)
@@ -207,7 +222,7 @@ export function Road({
             selected={selected}
             disrupted={annotations.disruptedStepIds?.includes(id) ? strings.disrupted : undefined}
             text={{
-              category: strings.categories[node.step.category],
+              category: kindWord(node, strings),
               duration,
               start,
               state,
@@ -283,7 +298,7 @@ export function Ribbon({
         className="block"
       >
         {/* Shows through wherever nothing is under way. */}
-        <rect width="100%" height={frame.height} fill="var(--color-hairline)" />
+        <rect className="vx-ribbon-ground" width="100%" height={frame.height} fill="var(--color-hairline)" />
         {frame.nodes.map((node) => {
           const id = node.step.id
           const state = stateOf(id, annotations, strings)

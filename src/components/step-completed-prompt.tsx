@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import { day } from '@/components/journey/stages'
 import { buttonClass } from '@/components/ui'
 import type { Dictionary } from '@/i18n/dictionaries/en'
 
@@ -30,7 +31,7 @@ export function StepCompletedPrompt({
       <p className="mr-auto text-meta text-ink-700">
         {actualDate === null
           ? t.contribute.stillAccurate
-          : t.contribute.stillAccurateOn(actualDate.toISOString().slice(0, 10))}
+          : t.contribute.stillAccurateOn(day(actualDate))}
       </p>
       <div className="flex flex-wrap gap-2">
         {confirmForm}

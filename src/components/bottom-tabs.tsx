@@ -1,13 +1,10 @@
-import { headers } from 'next/headers'
-import Link from 'next/link'
-
+import { NavLink } from '@/components/nav-link'
 import type { Dictionary } from '@/i18n/dictionaries/en'
-import { PATH_HEADER } from '@/middleware'
 import { currentViewer } from '@/server/auth'
 
 /**
- * The phone's section links, fixed within reach of a thumb. The active tab is read from the
- * request path that the middleware sets, so the bar needs no client code.
+ * The phone's section links, fixed within reach of a thumb. The current one is bold and carries
+ * the same bar as the header's.
  */
 export async function BottomTabs({
   dictionary: t,
@@ -17,7 +14,6 @@ export async function BottomTabs({
   locale: string
 }) {
   const viewer = await currentViewer()
-  const pathname = (await headers()).get(PATH_HEADER) ?? ''
 
   const tabs = [
     {
@@ -67,28 +63,17 @@ export async function BottomTabs({
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
       <ul className="flex">
-        {tabs.map((tab) => {
-          // Prefix rather than equality: /routes/<slug> and /routes/new are both Explore. A
-          // reader's own plan for a route lives under that route, but it is their journey.
-          const own = /\/routes\/[^/]+\/journey$/.test(pathname)
-          const active = own
-            ? tab.id === 'journey'
-            : pathname === tab.href || pathname.startsWith(`${tab.href}/`)
-          return (
-            <li key={tab.id} className="flex-1">
-              <Link
-                href={tab.href}
-                aria-current={active ? 'page' : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 pt-2 pb-1.5 text-micro transition-colors duration-150 active:bg-surface-muted ${
-                  active ? 'font-semibold text-brand-700' : 'text-ink-700'
-                }`}
-              >
-                <span aria-hidden="true">{tab.icon}</span>
-                <span>{tab.label}</span>
-              </Link>
-            </li>
-          )
-        })}
+        {tabs.map((tab) => (
+          <li key={tab.id} className="flex-1">
+            <NavLink
+              href={tab.href}
+              className="relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 pt-2 pb-1.5 text-micro text-ink-700 transition-colors duration-150 before:absolute before:top-0 before:hidden before:h-0.5 before:w-8 before:rounded-full before:bg-accent active:bg-surface-muted aria-[current=page]:font-semibold aria-[current=page]:text-ink-900 aria-[current=page]:before:block"
+            >
+              <span aria-hidden="true">{tab.icon}</span>
+              <span>{tab.label}</span>
+            </NavLink>
+          </li>
+        ))}
       </ul>
     </nav>
   )

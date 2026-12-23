@@ -4,6 +4,9 @@ import {
   ChallengeReason,
   FieldApplicability,
   FieldCategory,
+  OWN_KIND_ICONS,
+  OWN_KIND_TONES,
+  RouteMechanism,
   RouteLifecycleState,
   SourceClass,
   StepCategory,
@@ -23,6 +26,7 @@ import {
   confirmStepFields,
   createRoute,
   reviseField,
+  reviseStep,
   type NewStage,
 } from '../../src/server/revisions/service'
 import { getRouteBySlug, getRouteHistory, getRouteStructure, getStepFields } from '../../src/server/routes/read'
@@ -575,5 +579,59 @@ describe('a route can start with its stages', () => {
     const broken = [...stages, { label: 'Broken', category: 'no_such_kind' as StepCategory }]
     await expect(start(broken)).rejects.toThrow()
     expect(await prisma.route.count({ where: { createdById: who.amina } })).toBe(before)
+  })
+})
+
+describe.skipIf(!url)('something the lists do not cover', () => {
+  const own = { name: 'Professional exam', icon: OWN_KIND_ICONS[1], tone: OWN_KIND_TONES[1] }
+
+  it('keeps the words, the look and the range, and shows them where the route is read', async () => {
+    const slug = `own-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    await createRoute({
+      actor: { id: who.amina },
+      slug,
+      originCountry: 'BD',
+      destinationCountry: 'MY',
+      studyLevel: StudyLevel.other,
+      studyLevelName: 'Diploma',
+      mechanism: RouteMechanism.other_mechanism,
+      mechanismName: 'Exchange',
+      title: 'A route of its own kind',
+      stages: [
+        { label: 'Take the PMP', category: StepCategory.other_stage, own, typicalDurationDays: 30, longestDurationDays: 90 },
+      ],
+    })
+    const route = await getRouteBySlug(slug)
+    expect(route).toMatchObject({ studyLevelName: 'Diploma', mechanismName: 'Exchange' })
+    const step = route!.steps[0]!
+    expect(step).toMatchObject({ own, typicalDurationDays: 30, longestDurationDays: 90 })
+    expect(route!.graph.steps[0]).toMatchObject({ own, longestDurationDays: 90 })
+    const structure = await getRouteStructure(route!.id)
+    expect(structure.steps[0]).toMatchObject({ own, longestDurationDays: 90 })
+
+    const { fieldId } = await addField({
+      actor: { id: who.bikash },
+      stepId: step.id,
+      category: FieldCategory.other_information,
+      ownName: 'Exam centres',
+      valueText: 'There is one in Dhaka.',
+      sourceClass: SourceClass.community_submission,
+    })
+    expect((await getStepFields(step.id))[0]).toMatchObject({ id: fieldId, ownName: 'Exam centres' })
+  })
+
+  it('drops the own look when a stage becomes one of the named kinds, and keeps the old revision', async () => {
+    const { routeId } = await newRoute(who.amina)
+    const { stepId } = await addStep({ actor: { id: who.amina }, routeId, label: 'Sit it', category: StepCategory.other_stage, own })
+    await reviseStep({ actor: { id: who.bikash }, stepId, label: 'Sit it', category: StepCategory.language_testing, own })
+    const revisions = await prisma.stepRevision.findMany({ where: { stepId }, orderBy: { createdAt: 'asc' } })
+    expect(revisions.map((r) => r.ownKindName)).toEqual([own.name, null])
+  })
+
+  it('refuses a range that ends before it starts, or has no start', async () => {
+    const { routeId } = await newRoute(who.amina)
+    const stage = { actor: { id: who.amina }, routeId, label: 'Wait', category: StepCategory.immigration_visa }
+    await expect(addStep({ ...stage, typicalDurationDays: 60, longestDurationDays: 30 })).rejects.toThrow('range')
+    await expect(addStep({ ...stage, longestDurationDays: 30 })).rejects.toThrow('range')
   })
 })

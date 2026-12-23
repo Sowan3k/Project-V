@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
-import { FieldCategory, SourceClass, StepCategory, StudyLevel } from '../src/domain/enums'
+import { FieldCategory, RouteMechanism, SourceClass, StepCategory, StudyLevel } from '../src/domain/enums'
 import { generateHandle } from '../src/server/auth/handle'
 import { prisma } from '../src/server/db/client'
 import { createRoute } from '../src/server/revisions/service'
@@ -176,12 +176,83 @@ test.describe('the guide for adding a route', () => {
     const add = page.locator('#edit-add')
     await add.locator('input[name="label"]').fill('Take a test nobody listed')
     await add.locator('select[name="category"]').selectOption(StepCategory.other_stage)
+    await add.locator('input[name="ownName"]').fill('Unlisted test')
     const other = add.locator('option[value^="instead:"]').filter({ hasText: 'MOI' })
     await add.locator('select[name="place"]').selectOption((await other.getAttribute('value')) ?? '')
     await add.getByRole('button', { name: 'Add this step' }).click()
     await expect(
       page.getByRole('link', { name: /open this step.*take a test nobody listed/i }),
     ).toBeVisible()
+    await context.close()
+  })
+
+  test('something else gets a name, a look and a range, and keeps them', async ({ browser }) => {
+    test.slow()
+    const context = await signedIn(browser)
+    const page = await context.newPage()
+    await page.goto('/en/routes/new')
+    const stagesTitle = page.getByRole('heading', { name: 'What are its stages?' })
+    await page.locator('select[name="destinationCountry"]').selectOption('IS')
+    // The box opens only for "other", and then it has to be filled in.
+    const level = page.locator('input[name="studyLevelName"]')
+    await expect(level).toHaveCount(0)
+    await expect(async () => {
+      await page.locator('select[name="studyLevel"]').selectOption(StudyLevel.masters)
+      await page.locator('select[name="studyLevel"]').selectOption(StudyLevel.other)
+      await expect(level).toBeVisible({ timeout: 1_000 })
+    }).toPass()
+    await next(page).click()
+    await expect(level).toBeFocused()
+    await level.fill('Diploma')
+    await page.locator('select[name="mechanism"]').selectOption(RouteMechanism.other_mechanism)
+    await page.locator('input[name="mechanismName"]').fill('Exchange')
+    // A second press goes on past the routes that already exist.
+    await expect(async () => {
+      await next(page).click({ timeout: 2_000 })
+      await expect(stagesTitle).toBeVisible({ timeout: 2_000 })
+    }).toPass()
+
+    await row(page, 'apply').locator('[data-tick]').check()
+    await page.getByRole('button', { name: 'Add your own stage' }).click()
+    await page.locator('input[name="label-own-1"]').fill('Sit the PMP')
+    await page.locator('select[name="category-own-1"]').selectOption(StepCategory.other_stage)
+    await page.locator('input[name="ownName-own-1"]').fill('Work exam')
+    await page.getByRole('radio', { name: 'Exam', exact: true }).check()
+    await page.getByRole('radio', { name: 'Olive' }).check()
+    await expect(page.locator('[data-own-preview]')).toHaveText('Work exam')
+    // A range cannot end before it starts.
+    await page.locator('input[name="typicalDurationDays-own-1"]').fill('120')
+    await page.locator('input[name="longestDurationDays-own-1"]').fill('60')
+    await next(page).click()
+    await expect(stagesTitle).toBeVisible()
+    await page.locator('input[name="typicalDurationDays-own-1"]').fill('60')
+    await page.locator('input[name="longestDurationDays-own-1"]').fill('120')
+    await next(page).click()
+    await expect(page.locator('input[name="title"]')).toHaveValue('Diploma in Iceland')
+    await page.locator('input[name="title"]').fill(`Iceland ${randomUUID().slice(0, 6)}`)
+    await page.getByRole('button', { name: 'Add route' }).click()
+    await page.waitForURL(/build=1/)
+
+    const road = page.locator('svg[data-route-visual="road"]:visible')
+    await expect(road.getByText('Work exam')).toBeVisible()
+    await expect(road.getByText('2 to 4 months').first()).toBeVisible()
+    await expect(page.getByText('Diploma · Exchange')).toBeVisible()
+
+    // The form that changes the stage starts from what was chosen.
+    const change = page.locator('#edit-stages > li').filter({ hasText: 'Sit the PMP' })
+    await expect(change.locator('input[name="ownName"]')).toHaveValue('Work exam')
+    await expect(change.locator('input[name="longestDurationDays"]')).toHaveValue('120')
+    await page.getByRole('link', { name: /open this step.*sit the pmp/i }).click()
+
+    // Information of its own kind says what it is about, and the form closes the box once sent.
+    const add = page.locator('form').filter({ has: page.getByRole('button', { name: 'Add this information' }) })
+    await page.locator('[data-build-guide]').getByRole('link', { name: 'A rule' }).click()
+    await add.locator('select[name="category"]').selectOption(FieldCategory.other_information)
+    await add.locator('input[name="ownName"]').fill('Exam centres')
+    await add.locator('[name="valueText"]').fill('There is one in Dhaka.')
+    await add.locator('select[name="sourceClass"]').selectOption(SourceClass.community_submission)
+    await add.getByRole('button', { name: 'Add this information' }).click()
+    await expect(page.getByText('Exam centres').first()).toBeVisible()
     await context.close()
   })
 

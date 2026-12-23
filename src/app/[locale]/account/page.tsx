@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 
+import { day } from '@/components/journey/stages'
 import { PageCanvas } from '@/components/layout'
 import { Caution } from '@/components/trust'
 import { buttonClass, inputClass } from '@/components/ui'
@@ -63,103 +64,101 @@ export default async function AccountPage({
 
   return (
     <PageCanvas sheet="narrow" className="py-10">
-      <div className="max-w-160">
-        <h1 className="text-title font-semibold tracking-tight text-ink-900">{t.account.title}</h1>
-        <p className="mt-2 flex flex-wrap items-center gap-x-4 text-body text-ink-700">
-          <span className="wrap-anywhere">{viewer.handle}</span>
-          <Link
-            href={`/${locale}/contributors/${encodeURIComponent(viewer.handle)}`}
-            className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline"
-          >
-            {t.account.viewPublicPage}
-          </Link>
-        </p>
+      <h1 className="text-title font-semibold tracking-tight text-ink-900">{t.account.title}</h1>
+      <p className="mt-2 flex flex-wrap items-center gap-x-4 text-body text-ink-700">
+        <span className="wrap-anywhere">{viewer.handle}</span>
+        <Link
+          href={`/${locale}/contributors/${encodeURIComponent(viewer.handle)}`}
+          className="inline-flex min-h-11 items-center font-medium text-brand-700 underline decoration-hairline underline-offset-2 hover:decoration-current"
+        >
+          {t.account.viewPublicPage}
+        </Link>
+      </p>
 
-        <Section title={t.account.whatWeKeepTitle}>
-          <dl className="divide-y divide-hairline">
-            {kept.map(([label, value]) => (
-              <div key={label} className="grid gap-x-6 py-3 sm:grid-cols-4">
-                <dt className="text-body font-medium text-ink-900">{label}</dt>
-                <dd className="text-body text-ink-700 sm:col-span-3">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="border-t border-hairline pt-3 text-body text-ink-900">
-            {t.account.keepsNothingElse}
-          </p>
-        </Section>
-
-        {/* Scoped by this viewer's id. The moderator's note is never read here. */}
-        {reports.length === 0 ? null : (
-          <Section title={t.account.reportsTitle}>
-            <ul className="divide-y divide-hairline">
-              {reports.map((report) => (
-                <li key={report.id} className="py-3">
-                  <p className="text-body font-medium text-ink-900">
-                    {t.reportReason[report.reason]}
-                  </p>
-                  <Link
-                    href={`/${locale}/routes/${report.routeSlug}?step=${encodeURIComponent(report.stepId)}#route-step-info`}
-                    className="inline-flex min-h-11 items-center text-body text-brand-700 hover:underline"
-                  >
-                    {report.routeTitle} · {report.stepLabel}
-                  </Link>
-                  <p className="text-meta text-ink-700">
-                    {report.handledAt === null
-                      ? t.account.reportOpen
-                      : `${t.account.reportHandled(isoDate(report.handledAt))}${
-                          report.outcome === null ? '' : `: ${t.reportOutcome[report.outcome]}`
-                        }`}
-                  </p>
-                  <p className="text-meta text-ink-500">
-                    {t.account.reportFiledOn(isoDate(report.createdAt))}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        )}
-
-        {/* Last, and behind a typed word, because nothing here can be undone. */}
-        <Section title={t.account.closeTitle}>
-          <p className="text-body text-ink-900">{t.account.closeLede}</p>
-          <h3 className="mt-5 text-body font-semibold text-ink-900">
-            {t.account.closeDestroysTitle}
-          </h3>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-body text-ink-700">
-            <li>{t.account.closeDestroysEmail}</li>
-            <li>{t.account.closeDestroysSessions}</li>
-            <li>{t.account.closeDestroysJourneys}</li>
-          </ul>
-          <h3 className="mt-5 text-body font-semibold text-ink-900">{t.account.closeKeepsTitle}</h3>
-          <p className="mt-1 text-body text-ink-700">{t.account.closeKeepsContributions}</p>
-
-          {mismatch ? (
-            <div className="mt-5">
-              <Caution>{t.account.closeConfirmationMismatch}</Caution>
+      <Section title={t.account.whatWeKeepTitle}>
+        <dl className="divide-y divide-hairline">
+          {kept.map(([label, value]) => (
+            <div key={label} className="grid gap-x-6 py-3 sm:grid-cols-4">
+              <dt className="text-body font-medium text-ink-900">{label}</dt>
+              <dd className="text-body text-ink-700 sm:col-span-3">{value}</dd>
             </div>
-          ) : null}
+          ))}
+        </dl>
+        <p className="border-t border-hairline pt-3 text-body text-ink-900">
+          {t.account.keepsNothingElse}
+        </p>
+      </Section>
 
-          <form action={closeAccountAction} className="mt-6">
-            <input type="hidden" name="locale" value={locale} />
-            <label htmlFor="close-confirmation" className="block text-body font-medium text-ink-900">
-              {t.account.closeConfirmationLabel}
-            </label>
-            {/* No placeholder: a word that can be copied off the field is not a confirmation. */}
-            <input
-              id="close-confirmation"
-              type="text"
-              name="confirmation"
-              required
-              autoComplete="off"
-              className={inputClass('default', 'max-w-xs')}
-            />
-            <button type="submit" className={buttonClass('caution', { className: 'vx-press mt-4' })}>
-              {t.account.closeButton}
-            </button>
-          </form>
+      {/* Scoped by this viewer's id. The moderator's note is never read here. */}
+      {reports.length === 0 ? null : (
+        <Section title={t.account.reportsTitle}>
+          <ul className="divide-y divide-hairline">
+            {reports.map((report) => (
+              <li key={report.id} className="py-3">
+                <p className="text-body font-medium text-ink-900">
+                  {t.reportReason[report.reason]}
+                </p>
+                <Link
+                  href={`/${locale}/routes/${report.routeSlug}?step=${encodeURIComponent(report.stepId)}#route-step-info`}
+                  className="-my-1.5 block py-2.5 text-body text-brand-700 underline decoration-hairline underline-offset-2 hover:decoration-current"
+                >
+                  {report.routeTitle} · {report.stepLabel}
+                </Link>
+                <p className="text-meta text-ink-700">
+                  {report.handledAt === null
+                    ? t.account.reportOpen
+                    : `${t.account.reportHandled(day(report.handledAt))}${
+                        report.outcome === null ? '' : `: ${t.reportOutcome[report.outcome]}`
+                      }`}
+                </p>
+                <p className="text-meta text-ink-500">
+                  {t.account.reportFiledOn(day(report.createdAt))}
+                </p>
+              </li>
+            ))}
+          </ul>
         </Section>
-      </div>
+      )}
+
+      {/* Last, and behind a typed word, because nothing here can be undone. */}
+      <Section title={t.account.closeTitle}>
+        <p className="text-body text-ink-900">{t.account.closeLede}</p>
+        <h3 className="mt-5 text-body font-semibold text-ink-900">
+          {t.account.closeDestroysTitle}
+        </h3>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-body text-ink-700">
+          <li>{t.account.closeDestroysEmail}</li>
+          <li>{t.account.closeDestroysSessions}</li>
+          <li>{t.account.closeDestroysJourneys}</li>
+        </ul>
+        <h3 className="mt-5 text-body font-semibold text-ink-900">{t.account.closeKeepsTitle}</h3>
+        <p className="mt-1 text-body text-ink-700">{t.account.closeKeepsContributions}</p>
+
+        {mismatch ? (
+          <div className="mt-5">
+            <Caution>{t.account.closeConfirmationMismatch}</Caution>
+          </div>
+        ) : null}
+
+        <form action={closeAccountAction} className="mt-6">
+          <input type="hidden" name="locale" value={locale} />
+          <label htmlFor="close-confirmation" className="block text-body font-medium text-ink-900">
+            {t.account.closeConfirmationLabel}
+          </label>
+          {/* No placeholder: a word that can be copied off the field is not a confirmation. */}
+          <input
+            id="close-confirmation"
+            type="text"
+            name="confirmation"
+            required
+            autoComplete="off"
+            className={inputClass('default', 'max-w-xs')}
+          />
+          <button type="submit" className={buttonClass('caution', { className: 'vx-press mt-4' })}>
+            {t.account.closeButton}
+          </button>
+        </form>
+      </Section>
     </PageCanvas>
   )
 }
@@ -171,8 +170,4 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </section>
   )
-}
-
-function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10)
 }

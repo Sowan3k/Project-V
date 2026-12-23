@@ -9,6 +9,7 @@ import { buildTimeline } from '@/domain/graph/order'
 import type { GraphStep, RouteGraph } from '@/domain/graph/types'
 import { RECENT_ACTIVITY_WINDOW_DAYS, snapshotCautions } from '@/domain/trust'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { levelName, mechanismName } from '@/i18n/own-names'
 import { countryName } from '@/lib/country-name'
 import { layout, Ribbon, RIBBON_NARROW } from '@/renderer'
 import type { RibbonSignals, RouteSummary } from '@/server/routes/read'
@@ -71,7 +72,7 @@ export function RoutesField({
       label={t.search.fieldLabel}
       // Where the workspace is not locked to the window, a field at fit has nothing to pan, so
       // the page itself scrolls and the axis pins to the site header.
-      className={`flex-1 md:[--name:clamp(16rem,27vw,25rem)] ${
+      className={`flex-1 md:[--name:clamp(19.5rem,29vw,25rem)] ${
         pans
           ? '[@media(width<48rem)_or_(height<32rem)]:h-[75dvh] [@media(width<48rem)_or_(height<32rem)]:flex-none'
           : '[@media(width<48rem)_or_(height<32rem)]:[&>[data-field-view]]:overflow-visible'
@@ -85,7 +86,7 @@ export function RoutesField({
             <div
               className={`${NAME} ${pans ? PINNED : 'shrink-0'} flex items-end pt-2 pl-5 text-meta text-ink-700 sm:pl-8 md:py-2 lg:pl-10`}
             >
-              {pans ? <Glass /> : null}
+              {pans ? <Glass className="inset-y-0" /> : null}
               {t.search.axisLabel}
             </div>
             <div className={TIME} style={area}>
@@ -108,7 +109,7 @@ export function RoutesField({
           <Marks ticks={ticks} className={`max-md:hidden ${LINES}`} />
           {/* Pointing at one route quiets the others, so it can be followed across the axis. */}
           <Sortable>
-            <ul className="relative [&:not(:has([data-sorting])):has(>li_:focus-visible)>li:not(:hover,:focus-within)]:opacity-60 [@media(hover:hover)]:[&:not(:has([data-sorting])):has(>li:hover)>li:not(:hover,:focus-within)]:opacity-60">
+            <ul className="relative [&:not(:has([data-sorting])):has(>li_:focus-visible)>li:not(:hover,:focus-within)]:opacity-75 [@media(hover:hover)]:[&:not(:has([data-sorting])):has(>li:hover)>li:not(:hover,:focus-within)]:opacity-75">
               {routes.map((route, index) => (
                 <RouteRibbon
                   key={route.id}
@@ -196,13 +197,13 @@ export function RouteRibbon({
       </button>
       <Link
         href={`/${locale}/routes/${route.slug}`}
-        className="group block min-w-0 flex-1 py-3 focus-visible:-outline-offset-2 md:flex md:min-h-24 md:items-center"
+        className="group block min-w-0 flex-1 py-3 focus-visible:-outline-offset-2 md:flex md:min-h-28 md:items-center"
       >
         <div
           className={`pl-10 md:pl-8 lg:pl-10 ${NAME} ${pans ? `${PINNED} md:self-stretch md:content-center` : 'shrink-0 max-md:w-0 max-md:min-w-full'}`}
         >
-          {pans ? <Glass /> : null}
-          <div className="mb-1 flex items-center justify-between gap-x-3">
+          {pans ? <Glass className="-inset-y-3" /> : null}
+          <div className="mb-1 flex items-center justify-between gap-x-3 md:max-xl:block">
             <h2 className="flex items-center gap-2.5 text-panel font-semibold text-ink-900 group-hover:text-brand-700 group-hover:underline group-active:text-brand-900">
               <CountryFlag code={route.destinationCountry} size={20} />
               {country}
@@ -218,10 +219,12 @@ export function RouteRibbon({
           {titled ? <p className="text-meta text-ink-700">{route.title}</p> : null}
           <p className="text-meta text-ink-700">
             {[
-              t.studyLevel[route.studyLevel],
-              ...(route.mechanism === null ? [] : [t.routeMechanism[route.mechanism]]),
+              levelName(route, t),
+              mechanismName(route, t),
               t.route.stepCount(route.stepCount),
-            ].join(' · ')}
+            ]
+              .filter((part) => part !== null)
+              .join(' · ')}
           </p>
           <p className="text-micro text-ink-500">
             <span>{t.routeLifecycle[route.trust.lifecycleState]}</span>
@@ -298,9 +301,9 @@ function Marks({ ticks, className }: { ticks: readonly Tick[]; className: string
   )
 }
 
-/** The pane a pinned name sits on while its band slides underneath. */
-function Glass() {
-  return <span className="vx-glass absolute inset-0 -z-10 max-md:hidden" aria-hidden="true" />
+/** The pane a pinned name sits on while its band slides underneath, as tall as its row. */
+function Glass({ className }: { className: string }) {
+  return <span className={`vx-glass absolute inset-x-0 -z-10 max-md:hidden ${className}`} aria-hidden="true" />
 }
 
 /** How many days the ribbon draws, which is what the axis has to cover. */

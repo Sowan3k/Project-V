@@ -2,6 +2,7 @@ import { StepEdgeKind } from '@/domain/enums'
 import { buildTimeline } from '@/domain/graph/order'
 import { activeGraph } from '@/domain/graph/validate'
 import type { GraphEdge, GraphStep, RouteGraph } from '@/domain/graph/types'
+import { joined, passage, wander, type Knot } from './strands'
 
 /**
  * The layout pass.
@@ -34,14 +35,27 @@ export interface Density {
   readonly bend: number
   /** Road only: lines kept free under each stage for what appears when a reader zooms in. */
   readonly details?: number
+  /** Road only: how far the road sways to either side, and the length of one sway. */
+  readonly sway: number
+  readonly half: number
   /** Road only: distance between tracks when the road runs down. */
   readonly track: number
 }
 
-export const LABEL = { size: 16, line: 21, meta: 13, detail: 17, char: 0.5 } as const
+export const LABEL = { size: 16, line: 21, meta: 13, detail: 17, char: 0.565 } as const
 /** A stage's card. `drop` is the gap between the road and the card hanging below it. */
 export const CARD = { head: 36, pad: 14, first: 22, foot: 24, end: 14, drop: 24, width: 222 } as const
 export const CAPTION = 26
+
+/**
+ * What stands above a stage on the road across: the road's own sway, a root for each month from
+ * the third on, the length in words from the sixth, and the words for a choice above them all.
+ */
+export function above(months: number, captioned: boolean): { length: number; caption: number; room: number } {
+  const roots = months < 3 ? 30 : 52
+  const caption = months < 6 ? roots : roots + 20
+  return { length: roots, caption, room: (captioned ? caption : months < 6 ? roots - 6 : roots) + 18 }
+}
 export const DAYS_PER_MONTH = 30.4
 
 export const ROAD: Density = {
@@ -51,7 +65,9 @@ export const ROAD: Density = {
   band: 0,
   stretch: 212,
   perMonth: 26,
-  bend: 88,
+  bend: 112,
+  sway: 15,
+  half: 212,
   track: 0,
 }
 
@@ -63,7 +79,9 @@ export const ROAD_NARROW: Density = {
   band: 0,
   stretch: 0,
   perMonth: 13,
-  bend: 26,
+  bend: 42,
+  sway: 4.5,
+  half: 70,
   track: 22,
 }
 
@@ -76,6 +94,8 @@ export const RIBBON: Density = {
   stretch: 0,
   perMonth: 0,
   bend: 0,
+  sway: 0,
+  half: 1,
   track: 0,
 }
 
@@ -103,6 +123,8 @@ export interface PlacedNode {
   readonly station: { readonly x: number; readonly y: number }
   /** Length of road that belongs to this stage. */
   readonly stretch: number
+  /** The line that length follows, from the station on. */
+  readonly line: readonly Knot[]
   readonly lines: readonly string[]
   /** The card that names the stage. `open` is its height once a reader zooms in. */
   readonly card: { readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly open: number }
@@ -110,11 +132,10 @@ export interface PlacedNode {
 
 export interface PlacedEdge {
   readonly edge: GraphEdge
-  readonly path: string
+  /** The line it follows, from where a stage ends to where the next one starts. */
+  readonly line: readonly Knot[]
   /** Set when the road here belongs to a choice or an optional branch. */
   readonly arm?: typeof StepEdgeKind.alternative | 'optional'
-  /** The corners between this road and one that carries on past it, as filled shapes. */
-  readonly flare?: string
 }
 
 export interface Layout {
@@ -125,8 +146,6 @@ export interface Layout {
   /** Step ids in canonical order. Every density must produce the same list. */
   readonly order: readonly string[]
 }
-
-const round = (value: number): number => Math.round(value * 10) / 10
 
 /** Longest-path rank. Shared rank is what makes parallel and alternative branches concurrent. */
 function ranks(steps: readonly GraphStep[], edges: readonly GraphEdge[]): Map<string, number> {
@@ -252,7 +271,7 @@ function structure(graph: RouteGraph): Structure {
   }
 
   // Tracks. A branch gets a track of its own until it joins, and the road that carries on
-  // stays where it is, so the main road is a straight line and nothing is drawn over anything.
+  // stays where it is, so the main road keeps one track and nothing is drawn over anything.
   const track = new Map<string, number>()
   const edgeTrack = new Map<string, number>()
   const busy: (string | null)[] = []
@@ -436,6 +455,7 @@ function ribbon(graph: RouteGraph, shape: Structure, density: Density, scaleDays
       captioned: false,
       station: { x: left, y: top + height / 2 },
       stretch: width,
+      line: [],
       lines: [],
       card: { x: left, y: top, width, height, open: height },
     }
@@ -453,8 +473,6 @@ function ribbon(graph: RouteGraph, shape: Structure, density: Density, scaleDays
 
 /** The road is level this far before a station, clear of its number and its card. */
 const CLEAR = 24
-/** Radius of a corner, wide enough that the road keeps its width all the way round. */
-const TURN = 22
 
 function road(shape: Structure, density: Density): Layout {
   const across = density.flow === 'across'
@@ -507,13 +525,14 @@ function road(shape: Structure, density: Density): Layout {
       length += longest + bend
       for (const step of group) after.set(step.id, length)
     }
-    let at = padding + CAPTION
+    const roomFor = (t: number) =>
+      Math.max(0, ...stages.filter((s) => shape.track.get(s.id) === t).map((s) => above(months(s), captioned.has(s.id)).room))
+    let at = Math.max(padding + CAPTION, roomFor(0))
     for (let t = 0; t < trackCount; t += 1) {
       cross.push(at)
       const here = stages.filter((step) => shape.track.get(step.id) === t)
       const block = Math.max(0, ...here.map((step) => CARD.drop + cardOf(step) + extra))
-      const caption = shape.order.some((s) => shape.track.get(s.id) === t + 1 && captioned.has(s.id))
-      at += Math.max(48, block + 30) + (caption ? CAPTION - 8 : 0)
+      at += t + 1 < trackCount ? Math.max(48, block + roomFor(t + 1)) : block + 30
     }
     width = at
   } else {
@@ -543,20 +562,9 @@ function road(shape: Structure, density: Density): Layout {
   }
   length += padding
 
-  const point = (m: number, c: number) => (across ? `${round(m)} ${round(c)}` : `${round(c)} ${round(m)}`)
   const crossOf = (track: number) => cross[track] ?? padding
-  /** Level, a round corner, straight over, a round corner, level. `at` is where it goes over. */
-  const over = (at: number, radius: number, c0: number, c1: number) => {
-    const r = Math.min(radius, Math.abs(c1 - c0) / 2)
-    const way = Math.sign(c1 - c0) * r
-    const k = 0.5523
-    return [
-      `L ${point(at - r, c0)}`,
-      `C ${point(at - r + r * k, c0)} ${point(at, c0 + way - way * k)} ${point(at, c0 + way)}`,
-      `L ${point(at, c1 - way)}`,
-      `C ${point(at, c1 - way + way * k)} ${point(at + r - r * k, c1)} ${point(at + r, c1)}`,
-    ].join(' ')
-  }
+  /** Turns knots along and over the road into knots on the page. */
+  const placed = (knots: readonly Knot[]): readonly Knot[] => (across ? knots : knots.map(([m, c]): Knot => [c, m]))
 
   const nodes = shape.groups.filter((group) => !group.some(isJunction)).flatMap((group, rank) =>
     group.map((step): PlacedNode => {
@@ -584,75 +592,48 @@ function road(shape: Structure, density: Density): Layout {
         captioned: captioned.has(step.id),
         station: across ? { x: m, y: c } : { x: c, y: m },
         stretch: long,
+        line: placed(wander(m, m + long, c, density.sway, density.half)),
         lines: lines.get(step.id) ?? [],
         card,
       }
     }),
   )
 
-  const roads = shape.edges.map((edge) => {
+  const clear = across ? CLEAR : 8
+  const edges = shape.edges.map((edge): PlacedEdge => {
     const from = main.get(edge.fromStepId) ?? 0
     const to = main.get(edge.toStepId) ?? 0
     const start = Math.min(to, from + (stretch.get(edge.fromStepId) ?? 0))
     const c0 = crossOf(shape.track.get(edge.fromStepId) ?? 0)
     const c1 = crossOf(shape.track.get(edge.toStepId) ?? 0)
     const via = crossOf(shape.edgeTrack.get(edge.id) ?? 0)
-    // Every road that changes track between the same two ranks goes over on the same line, so a
-    // split or a join is one trunk with arms and never a bundle of curves crossing each other.
-    const clear = across ? CLEAR : 8
-    const radius = Math.min(across ? TURN : 12, (to - start) / 2)
-    const inside = (at: number) => Math.min(to - radius, Math.max(start + radius, at))
-    const last = inside(to - clear - radius)
+    const turns = [...(via === c0 ? [] : [[c0, via] as const]), ...(via === c1 ? [] : [[via, c1] as const])]
+    // Roads that divide or join between the same two ranks do it over the same length, so they
+    // part and meet as one bundle and never cross.
+    const wide = Math.min(density.bend, (to - start) / Math.max(1, turns.length))
+    const end = Math.max(start, to - Math.min(clear, wide / 4))
     const next = after.get(edge.fromStepId)
-    const first = next === undefined ? inside(start + clear + radius) : inside(next - clear - radius)
-    const turns =
-      c0 === c1 && via === c0
-        ? []
-        : via === c0
-          ? [{ at: last, from: c0, to: c1 }]
-          : via === c1
-            ? [{ at: first, from: c0, to: c1 }]
-            : [
-                { at: first, from: c0, to: via },
-                { at: last, from: via, to: c1 },
-              ]
-    return { edge, start, to, c0, c1, radius, turns, arm: shape.arm.get(edge.id) }
-  })
-
-  /** Whether a main road, other than one turning there itself, runs level through `m`. */
-  const level = (m: number, c: number) =>
-    roads.some(({ start, to, c0, turns, arm }) => {
-      const stops = [start, ...turns.map((turn) => turn.at), to]
-      const tracks = [c0, ...turns.map((turn) => turn.to)]
-      return arm === undefined && tracks.some((t, i) => t === c && (stops[i] ?? 0) < m && m < (stops[i + 1] ?? 0))
-    })
-
-  /** Whether a main road goes over through `c` on the line `at`. */
-  const passes = (at: number, c: number) =>
-    roads.some(
-      ({ turns, arm }) =>
-        arm === undefined &&
-        turns.some((turn) => turn.at === at && Math.min(turn.from, turn.to) < c && c < Math.max(turn.from, turn.to)),
-    )
-
-  const edges = roads.map(({ edge, start, to, c0, c1, radius, turns, arm }): PlacedEdge => {
-    const path = [`M ${point(start, c0)}`, ...turns.map((turn) => over(turn.at, radius, turn.from, turn.to)), `L ${point(to, c1)}`].join(' ')
-    // Where the road it leaves or joins carries on, the far side of the corner is rounded too.
-    const flares = turns.flatMap(({ at, from, to: other }) => {
-      const r = Math.min(radius, Math.abs(other - from) / 2)
-      const way = Math.sign(other - from) * r
-      const flare = (m: number, c: number, side: number) =>
-        `M ${point(at, c + side)} Q ${point(at, c)} ${point(m, c)} L ${point(at, c)} Z`
-      return arm !== undefined
-        ? []
-        : [
-            ...(level(at + r, from) ? [flare(at + r, from, way)] : []),
-            ...(level(at - r, other) ? [flare(at - r, other, -way)] : []),
-            ...(passes(at, other + way / 2) ? [flare(at + r, other, way)] : []),
-            ...(passes(at, from - way / 2) ? [flare(at - r, from, -way)] : []),
-          ]
-    })
-    return { edge, path, arm, ...(flares.length === 0 ? {} : { flare: flares.join(' ') }) }
+    const leaves = next === undefined ? start : Math.max(start, Math.min(next - density.bend, end - wide))
+    const level = (a: number, b: number, c: number) =>
+      // It dips where a stage rises, so a plain road is one long wave.
+      b - a < 2 ? [] : wander(a, b, c, -density.sway * Math.min(0.55, (b - a) / 260), density.half)
+    const lengths: Knot[][] = []
+    let at = start
+    if (via !== c0) {
+      const over = Math.min(leaves + wide - (across ? clear : 0), end)
+      lengths.push(level(at, leaves, c0), passage(leaves, over, c0, via))
+      at = over
+    }
+    if (via !== c1) {
+      const begin = Math.max(at, end - wide + (across ? clear : 0))
+      lengths.push(level(at, begin, via), passage(begin, end, via, c1), [
+        [end, c1],
+        [to, c1],
+      ])
+    } else lengths.push(level(at, to, c1))
+    const knots = joined([[[start, c0]], ...lengths, [[to, c1]]])
+    const line = placed(knots.length > 1 ? knots : [[start, c0], [to, c1]])
+    return { edge, line, arm: shape.arm.get(edge.id) }
   })
 
   return {

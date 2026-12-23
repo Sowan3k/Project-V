@@ -49,7 +49,7 @@ export function StagePanel({
           className="-mb-3 flex justify-between gap-4 @3xl:col-span-2"
           aria-label={t.journey.stagesTitle}
         >
-          <Neighbour stage={stages[at - 1]} base={base} label={t.journey.previousStage} />
+          <Neighbour stage={stages[at - 1]} base={base} label={t.journey.previousStage} back />
           <Neighbour stage={stages[at + 1]} base={base} label={t.journey.nextStage} />
         </nav>
 
@@ -172,7 +172,7 @@ function StatusChoice({
             key={status}
             // The track's corner less its padding, so the two curves stay parallel.
             style={{ borderRadius: 'calc(var(--radius-control) - 0.25rem)' }}
-            className={`vx-press relative flex min-h-11 cursor-pointer items-center justify-center px-1 py-1 text-center text-meta text-ink-700 hover:bg-surface hover:text-ink-900 has-checked:bg-brand-700 has-checked:font-medium has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-700 ${index < 3 ? 'col-span-2' : 'col-span-3'}`}
+            className={`vx-press relative flex min-h-11 cursor-pointer items-center justify-center px-1 py-1 text-center text-meta text-ink-700 hover:bg-surface hover:text-ink-900 has-checked:bg-brand-700 has-checked:font-medium has-checked:text-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-700 ${index < 3 ? 'col-span-2' : 'col-span-3'}`}
           >
             <input
               type="radio"
@@ -193,24 +193,28 @@ function Neighbour({
   stage,
   base,
   label,
+  back = false,
 }: {
   stage: JourneyStage | undefined
   base: string
   label: string
+  back?: boolean
 }) {
   if (stage === undefined) return <span />
   return (
     <Link
       href={`${base}?step=${encodeURIComponent(stage.id)}`}
       title={stage.label}
-      className="inline-flex min-h-11 items-center text-meta font-medium text-brand-700 hover:underline"
+      className="inline-flex min-h-11 items-center gap-2 text-meta font-medium text-brand-700 hover:underline"
     >
+      {back ? <Arrow back /> : null}
       {label}
+      {back ? null : <Arrow />}
     </Link>
   )
 }
 
-function Arrow() {
+function Arrow({ back = false }: { back?: boolean }) {
   return (
     <svg
       viewBox="0 0 16 16"
@@ -220,6 +224,7 @@ function Arrow() {
       stroke="currentColor"
       strokeWidth="1.5"
       aria-hidden="true"
+      className={back ? 'rotate-180' : undefined}
     >
       <path d="M3 8h10M9 4l4 4-4 4" />
     </svg>

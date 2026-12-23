@@ -1,4 +1,5 @@
-import { StepCategory, StepEdgeKind } from '@/domain/enums'
+import { StepEdgeKind } from '@/domain/enums'
+import { STEP_CONTENT, stepShape } from '@/domain/graph/content'
 import type { RouteGraph } from '@/domain/graph/types'
 import { prisma } from '@/server/db/client'
 
@@ -119,11 +120,8 @@ export async function loadRouteGraph(
   return {
     steps: steps.map((s) => ({
       id: s.id,
-      label: s.currentRevision?.label ?? '',
-      category: s.currentRevision?.category ?? StepCategory.documents_preparation,
+      ...stepShape(s.currentRevision),
       archived: s.archivedAt !== null,
-      earliestStartOffsetDays: s.currentRevision?.earliestStartOffsetDays ?? null,
-      typicalDurationDays: s.currentRevision?.typicalDurationDays ?? null,
     })),
     edges: edges.map((e) => ({
       id: e.id,
@@ -197,12 +195,7 @@ export async function loadRouteGraphAt(routeId: string, at: Date): Promise<Route
           // instead of any date at all.
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: 1,
-          select: {
-            label: true,
-            category: true,
-            earliestStartOffsetDays: true,
-            typicalDurationDays: true,
-          },
+          select: STEP_CONTENT,
         },
       },
       orderBy: { id: 'asc' },
@@ -239,11 +232,8 @@ export async function loadRouteGraphAt(routeId: string, at: Date): Promise<Route
       const revision = step.revisions[0]
       return {
         id: step.id,
-        label: revision?.label ?? '',
-        category: revision?.category ?? StepCategory.documents_preparation,
+        ...stepShape(revision),
         archived: archivedBy(step.archivedAt),
-        earliestStartOffsetDays: revision?.earliestStartOffsetDays ?? null,
-        typicalDurationDays: revision?.typicalDurationDays ?? null,
       }
     }),
     // An edge is only meaningful if both its ends existed then. Keeping a dangling edge would

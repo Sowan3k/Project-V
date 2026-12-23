@@ -8,6 +8,7 @@ import { buttonClass, Disclosure, FormField, inputClass } from '@/components/ui'
 import { RECORDABLE_REPORT_OUTCOMES } from '@/domain/enums'
 import { isLocale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { informationName } from '@/i18n/own-names'
 import { getDictionary } from '@/i18n/get-dictionary'
 import { countryName } from '@/lib/country-name'
 import { currentViewer } from '@/server/auth'
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
-const INPUT = inputClass('compact', 'max-lg:min-h-11')
+const INPUT = inputClass('compact', 'text-ellipsis max-lg:min-h-11')
 
 /**
  * The administrator's queue (FR-36, FR-71, §23.2, §23.3).
@@ -105,7 +106,7 @@ function ReportedRow({
           {t.route.betweenCountries(countryName(item.originCountry), countryName(item.destinationCountry))}
           {item.stepLabel === '' ? '' : `: ${item.stepLabel}`}
         </Link>
-        <p className="mt-0.5">{t.fieldCategory[item.category]}</p>
+        <p className="mt-0.5">{informationName(item, t)}</p>
 
         {/* Text, never a link. What was reported may be a phishing address. */}
         <div className="mt-3 rounded-control bg-surface-muted px-3 py-2 wrap-anywhere">

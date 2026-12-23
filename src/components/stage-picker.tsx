@@ -1,10 +1,12 @@
-import { CONTROL } from '@/components/form-parts'
+import { CONTROL, DISCLOSURE, ownWords } from '@/components/form-parts'
+import { LengthFields, StageKindFields } from '@/components/own-choice'
 import { Sortable } from '@/components/sortable'
-import { buttonClass, FormField } from '@/components/ui'
-import { STEP_CATEGORIES, type StepCategory } from '@/domain/enums'
+import { buttonClass, Disclosure, FormField } from '@/components/ui'
+import type { StepCategory } from '@/domain/enums'
 import { STAGE_FITS } from '@/domain/graph/compose'
 import { STARTER_STAGES } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { MAX_STAGE_DAYS } from '@/lib/contribution-input'
 
 /** Rows ready for stages of the contributor's own. A script shows them one at a time. */
 const OWN_ROWS = Array.from({ length: 12 }, (_, index) => `own-${index + 1}`)
@@ -13,7 +15,9 @@ const OWN_ROWS = Array.from({ length: 12 }, (_, index) => `own-${index + 1}`)
 export function StagePicker({ dictionary: t }: { dictionary: Dictionary }) {
   return (
     <div className="mt-4">
-      <p className="mb-5 max-w-prose text-meta text-ink-700">{t.build.fitExample}</p>
+      <Disclosure summary={t.build.fitTitle} className={`mb-3 ${DISCLOSURE}`}>
+        <p className="max-w-prose pb-2 text-meta text-ink-700">{t.build.fitExample}</p>
+      </Disclosure>
       <Sortable>
         <ul className="vx-stage-rows divide-y divide-hairline border-y border-hairline">
           {STARTER_STAGES.map((stage) => (
@@ -56,7 +60,7 @@ function StageRow({
 }) {
   const shown = name === '' ? t.build.ownStage : name
   return (
-    <li data-stage data-sort-row hidden={category === null} className="group/stage py-1">
+    <li data-stage data-sort-row hidden={category === null} className="group/stage relative py-1">
       <input type="hidden" name="stage" value={id} />
       <div className="flex items-center gap-1">
         <button
@@ -71,7 +75,7 @@ function StageRow({
             )}
           </svg>
         </button>
-        <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-body text-ink-900">
+        <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-body text-ink-900 group-has-[[data-tick]:checked]/stage:pr-20">
           <input
             type="checkbox"
             name={`use-${id}`}
@@ -79,12 +83,12 @@ function StageRow({
             data-tick
             className="size-5 shrink-0 accent-brand-700"
           />
-          <span data-shown-name={shown} className="min-w-0 break-words group-has-[input:checked]/stage:font-medium">
+          <span data-shown-name={shown} className="min-w-0 break-words group-has-[[data-tick]:checked]/stage:font-medium">
             {shown}
           </span>
         </label>
       </div>
-      <div className="hidden pb-1 group-has-[input:checked]/stage:block sm:pl-9">
+      <div className="hidden pb-3 pl-10 group-has-[[data-tick]:checked]/stage:block">
         <select
           name={`fit-${id}`}
           defaultValue="everyone"
@@ -100,14 +104,18 @@ function StageRow({
           ))}
         </select>
       </div>
-      <details className="hidden pb-3 group-has-[input:checked]/stage:block sm:pl-9">
+      {/* The way in sits at the end of the stage's own line, and what it opens lies below. */}
+      <details className="group/edit hidden group-has-[[data-tick]:checked]/stage:block sm:pl-10">
         <summary
           aria-label={t.build.editStage(shown)}
-          className="inline-flex min-h-11 cursor-pointer list-none items-center text-meta font-medium text-brand-700 underline decoration-hairline underline-offset-2 lg:min-h-9"
+          className="absolute top-1 right-0 inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-control px-2 text-meta font-medium text-brand-700 transition-colors hover:bg-surface-muted"
         >
           {t.build.edit}
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" className="transition-transform group-open/edit:rotate-180">
+            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </summary>
-        <div className="mt-1 grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 pb-4 sm:grid-cols-2">
           <FormField label={t.build.stageName} size="compact" className="sm:col-span-2">
             <input
               type="text"
@@ -119,23 +127,16 @@ function StageRow({
               className={CONTROL}
             />
           </FormField>
-          <FormField label={t.build.stageKind} hint={t.build.stageKindHint} size="compact">
-            <select name={`category-${id}`} defaultValue={category ?? ''} data-needed className={CONTROL}>
-              {category === null ? (
-                <option value="" disabled>
-                  {t.contribute.chooseOne}
-                </option>
-              ) : null}
-              {STEP_CATEGORIES.map((kind) => (
-                <option key={kind} value={kind}>
-                  {t.stepCategory[kind]}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label={t.build.days} size="compact">
-            <input type="number" name={`days-${id}`} min={0} max={3650} step={1} className={CONTROL} />
-          </FormField>
+          <LengthFields row={`-${id}`} max={MAX_STAGE_DAYS} className={CONTROL} words={t.length} />
+          <StageKindFields
+            row={`-${id}`}
+            label={t.build.stageKind}
+            hint={t.build.stageKindHint}
+            category={category}
+            className={CONTROL}
+            whenTicked
+            words={ownWords(t)}
+          />
         </div>
       </details>
     </li>

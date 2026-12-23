@@ -13,6 +13,8 @@ accessibility defects were fixed along the way. Details are in `Status.md` and `
 
 ## 1. Before anyone can use it
 
+- [x] **Link the new database** (2026-12-23). It is a Prisma Postgres database, linked in Vercel under
+  Storage with the prefix `VINDESHIEXPRESS`. The build creates and updates the tables.
 - [ ] **A2. Publish the Google OAuth consent screen.** While it is in "testing", only accounts you
   whitelisted can sign in. Google Cloud console, under your account.
 - [ ] **A3. Make yourself an administrator in production.** Run `npm run admin:grant` against
@@ -27,7 +29,7 @@ accessibility defects were fixed along the way. Details are in `Status.md` and `
 - [ ] **B2. Give a contact address** for reports, takedowns and data requests.
 - [ ] **B3. Decide how many edits an hour is normal.** There is no rate limiting yet. Give the
   numbers and an agent can build the limiter.
-- [ ] **B4. Test a Neon restore once.** The revision history is the product, and nobody has tried
+- [ ] **B4. Test a database restore once.** The revision history is the product, and nobody has tried
   restoring it.
 
 ## 3. The long one

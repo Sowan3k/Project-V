@@ -10,7 +10,7 @@
 @theme {
   /* ── Typefaces ─────────────────────────────────────────────────────────────────────────
    *
-   * Loaded and self-hosted by `next/font` in `[locale]/layout.tsx`, which sets the three
+   * Loaded and self-hosted by `next/font` in `[locale]/layout.tsx`, which sets the four
    * variables below on `<html>`. The fallbacks are not decoration: if the font files fail —
    * a blocked CDN at build time, a stripped subset — the page must still be readable in
    * something sane rather than in whatever the browser calls "sans-serif".
@@ -26,6 +26,7 @@
     var(--font-interface), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-bengali:
     var(--font-bengali-face), 'Noto Sans Bengali', 'Hind Siliguri', ui-sans-serif, sans-serif;
+  --font-mono: var(--font-mono-face), ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --font-display: var(--font-display-face), ui-serif, Georgia, 'Times New Roman', serif;
 
   /* ── Type scale ────────────────────────────────────────────────────────────────────────
@@ -48,88 +49,42 @@
   --text-display: clamp(2.25rem, 1.6rem + 2.9vw, 4.5rem);
   --text-display--line-height: 1.08;
 
-  /* ── Shape: a wide radius for panels, a tighter one for the controls inside them. Where a
-     browser can draw a continuous corner, the rule after this block widens both to match. ── */
-  --radius-panel: 1.125rem; /* 18px: panels */
-  --radius-control: 0.625rem; /* 10px: buttons, inputs, chips */
+  /* ── Shape: the theme's half rem for controls, and one step wider for the panels that hold
+     them. Where a browser can draw a continuous corner, the rule after this block widens both
+     to match. ── */
+  --radius-panel: 0.875rem; /* 14px: panels */
+  --radius-control: 0.5rem; /* 8px: buttons, inputs, chips */
 
-  /* ── Elevation: one light, above. Each layer doubles the last and is pulled in by half its
-     blur, so the shade stays tight under the edge and never spreads into a haze. ── */
-  --shadow-panel:
-    0 1px 1px -0.5px oklch(0.23 0.05 268 / 0.045),
-    0 3px 3px -1.5px oklch(0.23 0.05 268 / 0.045),
-    0 6px 6px -3px oklch(0.23 0.05 268 / 0.045);
-  --shadow-raised:
-    0 1px 1px -0.5px oklch(0.23 0.05 268 / 0.045),
-    0 3px 3px -1.5px oklch(0.23 0.05 268 / 0.045),
-    0 6px 6px -3px oklch(0.23 0.05 268 / 0.045),
-    0 12px 12px -6px oklch(0.23 0.05 268 / 0.045),
-    0 24px 24px -12px oklch(0.23 0.05 268 / 0.045);
+  /* ── Elevation: the theme's one shade, straight down, 4px and 10px soft. ── */
+  --shadow-panel: 0 4px 10px 0 oklch(0 0 0 / 0.05), 0 1px 2px -1px oklch(0 0 0 / 0.1);
+  --shadow-raised: 0 4px 10px 0 oklch(0 0 0 / 0.07), 0 12px 24px -8px oklch(0 0 0 / 0.1), 0 1px 2px -1px oklch(0 0 0 / 0.1);
 
   /* The same light on something set into the page. */
-  --shadow-sunk: inset 0 1px 2px oklch(0.23 0.05 268 / 0.1), inset 0 3px 5px -3px oklch(0.23 0.05 268 / 0.14);
+  --shadow-sunk: inset 0 1px 2px oklch(0 0 0 / 0.07);
 
-  --color-ink-900: oklch(0.23 0.05 268);
-  --color-ink-700: oklch(0.4 0.045 268);
-  /*
-   * Darkened from L=0.58 to L=0.55 in Phase 12, and the reason is measured rather than felt.
-   *
-   * At 0.58 this token was **4.28:1 against white** — below WCAG AA's 4.5:1 for normal text.
-   * It carries almost every explanatory line in the product, and those lines are `text-xs`,
-   * so the 3:1 large-text allowance never applied to them. It was failing on the copy that
-   * explains the things a reader most needs explained: what a source class means, why a
-   * route is quiet, that their progress is untouched.
-   *
-   * 0.55 gives 4.85:1 on `surface` and 4.51:1 on `caution-50`, the worst background it is
-   * ever placed on. `scripts/contrast.mjs` recomputes every pair and a test fails the build
-   * if any text token drops below AA.
-   */
-  --color-ink-500: oklch(0.49 0.035 268);
+  --color-ink-900: oklch(0.235 0 90);
+  --color-ink-700: oklch(0.36 0.006 85);
+  /* The quietest text. Almost every explanatory line uses it at 13 to 14px, so it has to clear
+     AA (4.5:1) on every ground below, `brand-50` included. A test recomputes each pair. */
+  --color-ink-500: oklch(0.4688 0.0136 84.6);
 
-  --color-brand-900: oklch(0.27 0.105 268);
-  --color-brand-700: oklch(0.45 0.195 265);
-  /* Same correction, same reason. Used for borders and tints today; a token that only
-     passes AA by not being used as text is a trap for the next person who uses it. */
-  --color-brand-500: oklch(0.53 0.19 264);
-  /*
-   * The brand tint — added in Phase 12B, and it is a repair rather than a new idea.
-   *
-   * `bg-brand-50` was written by an earlier phase and never defined. Tailwind emits no CSS
-   * and no warning for an undefined utility, so those elements simply had no background at
-   * all, which on a white page is invisible. Phase 12 found it and removed the usages; this
-   * defines the token those usages wanted, so the guard that catches the next one has
-   * something legitimate to allow.
-   *
-   * ─────────────────────────────────────────────────────────────────────────────────────
-   * **Re-fitted in Phase 13, and it had two faults at once.**
-   *
-   * It was written `oklch(0.972 0.014 254)`, whose blue channel converts to **1.0014** — a
-   * tenth of a percent outside sRGB. The browser clamps that, so the colour being painted was
-   * never the colour anybody measured. This is the same defect Phase 12B found in three of the
-   * eighteen category tones, in a token the gamut guard did not cover because it only looked
-   * at `cat-*`. It does now.
-   *
-   * And at that value `ink-500` came out at **4.48:1** on it and `brand-500` at 4.49 — both a
-   * hair under AA, on the selected row of the step index and the checked card of the report
-   * category grid, which is exactly where a reader is being told *which one is chosen*. Found
-   * by axe, not by the contrast guard, because the guard's background list did not include a
-   * tint that had since become a selection colour.
-   *
-   * Fitted rather than guessed: at hue 254 this is the **most chroma sRGB can hold** while
-   * clearing 4.55:1 for every text token in the palette. It is a fainter wash than before, and
-   * that is acceptable because colour has never been the only carrier in either place — the
-   * step-index row is also bold and `aria-current`, the choice card also gains a brand border.
-   */
-  --color-brand-50: oklch(0.978 0.01 254);
+  --color-brand-900: oklch(0.235 0 90);
+  --color-brand-700: oklch(0.3012 0 90);
+  /* The accent made dark enough to read as text. Used for borders and small marks. */
+  --color-brand-500: oklch(0.48 0.15 34.3);
+  /* Behind whatever is chosen: a tab, a row, a card. One step darker than the page, and never the
+     only sign of it: the words are bolder, or an edge changes too. */
+  --color-brand-50: oklch(0.8647 0.0201 87.5);
 
-  /* The one warm note against the indigo. Chrome only, and always under dark ink. */
-  --color-accent: oklch(0.82 0.16 80);
+  /* The one warm note. Marks and shapes only: at 2.4:1 on the page it is never text. */
+  --color-accent: oklch(0.6863 0.1743 34.3);
 
-  --color-surface: oklch(1 0 0);
-  /* Form control edges. A hairline is 1.3:1 on white; WCAG 1.4.11 asks 3:1 of a control. */
-  --color-control: oklch(0.61 0.03 268);
-  --color-surface-muted: oklch(0.962 0.014 268);
-  --color-hairline: oklch(0.885 0.018 268);
+  /* A card, then the page under it. Neither is white, so contrast is measured against both. */
+  --color-surface: oklch(0.953 0.0156 86.4);
+  /* Form control edges. A hairline is 1.3:1; WCAG 1.4.11 asks 3:1 of a control. */
+  --color-control: oklch(0.59 0.022 87);
+  --color-surface-muted: oklch(0.9195 0.0169 88);
+  --color-hairline: oklch(0.8434 0.0231 87.2);
 
   /*
    * ONE attention colour, shared by every caution — Phase 6.
@@ -143,9 +98,9 @@
    * Meaning never rests on it (§10.4): every caution carries an icon and its own words, and
    * removing all colour would lose nothing but emphasis.
    */
-  --color-caution-900: oklch(0.42 0.09 62);
-  --color-caution-500: oklch(0.64 0.15 58);
-  --color-caution-50: oklch(0.975 0.022 82);
+  --color-caution-900: oklch(0.42 0.1 52);
+  --color-caution-500: oklch(0.6 0.14 50);
+  --color-caution-50: oklch(0.93 0.04 78);
 
   /* ── The six step categories ───────────────────────────────────────────────────────────
    *
@@ -153,69 +108,72 @@
    * Phase 0 and correctly so — nothing needed it. Every mockup needs it, and the ribbon is
    * simply unreadable without it, so it is decided here rather than improvised per component.
    *
-   * Three tones per category, each with a different job and therefore a different bar:
+   * Three tones per category, each with its own bar:
    *
-   *   ink   the label and the marker stroke. Normal text → WCAG AA 4.5:1, on white AND on
-   *         its own fill, because a chip puts the two together. Worst measured: 6.13:1.
-   *   line  the road segment. A graphical object → WCAG 1.4.11's 3:1. Worst: 3.40:1.
-   *   fill  the tint behind a chip or marker. Not text; its only job is to stay light
-   *         enough that `ink` clears AA on it, which is what the 6.13 above measures.
+   *   ink   the label. Text, so 4.5:1 on a card, on the page and on its own fill.
+   *   line  the road and the ribbon. 3:1 on a card and on the page.
+   *   fill  the tint behind a label. One lightness for all, so no category looks louder.
    *
-   * **Every value was fitted, not chosen.** Lightness is constant across all six so the set
-   * reads as a family; chroma is the largest each hue can carry at that lightness while
-   * staying inside sRGB, found by bisection per hue. A single chroma across six hues either
-   * clips — meaning the colour the browser paints is not the colour that was measured — or
-   * is timid everywhere to suit the narrowest hue. Three of the first eighteen tones were
-   * written 0.3% out of gamut by rounding *up* after fitting; they are floored now.
+   * The lines were fitted together by a search, not picked by eye: they differ in lightness as
+   * well as hue, so every pair stays apart for a reader with red-green colour blindness. Colour
+   * is still never the only carrier of meaning (§10.4, §8.5.4): a marker always has its glyph.
    *
-   * The hues run in journey order, so a ribbon reads left to right as a progression rather
-   * than as six arbitrary colours. Green, amber and rose sit next to each other in that
-   * order and are the trio that deutan and protan vision collapse — which is exactly why
-   * **colour is never the only carrier of meaning** (§10.4, §8.5.4): every marker also
-   * carries a glyph, and at road density a text label. Remove all colour and nothing is
-   * lost but emphasis.
-   *
-   * Recomputed by `tests/architecture/presentation.test.ts` on every commit, reading these
-   * values out of this file, so a later adjustment cannot quietly drop one below AA.
+   * `tests/architecture/presentation.test.ts` recomputes all of it from this file.
    */
-  --color-cat-documents-ink: oklch(0.4 0.192 267.6);
-  --color-cat-documents-line: oklch(0.431 0.192 267.6);
-  --color-cat-documents-fill: oklch(0.945 0.025 267.6);
+  --color-cat-documents-ink: oklch(0.283 0.095 265.7);
+  --color-cat-documents-line: oklch(0.283 0.103 265.7);
+  --color-cat-documents-fill: oklch(0.9 0.034 265.7);
 
-  --color-cat-language-ink: oklch(0.44 0.076 214.2);
-  --color-cat-language-line: oklch(0.554 0.09 214.2);
-  --color-cat-language-fill: oklch(0.945 0.03 214.2);
+  --color-cat-language-ink: oklch(0.43 0.085 236.9);
+  --color-cat-language-line: oklch(0.459 0.099 236.9);
+  --color-cat-language-fill: oklch(0.9 0.034 236.9);
 
-  --color-cat-admission-ink: oklch(0.43 0.085 167.7);
-  --color-cat-admission-line: oklch(0.643 0.127 167.7);
-  --color-cat-admission-fill: oklch(0.945 0.03 167.7);
+  --color-cat-admission-ink: oklch(0.43 0.048 173.2);
+  --color-cat-admission-line: oklch(0.579 0.07 173.2);
+  --color-cat-admission-fill: oklch(0.9 0.034 173.2);
 
-  --color-cat-funding-ink: oklch(0.45 0.103 61.4);
-  --color-cat-funding-line: oklch(0.648 0.149 61.4);
-  --color-cat-funding-fill: oklch(0.945 0.03 61.4);
+  --color-cat-funding-ink: oklch(0.43 0.081 59.5);
+  --color-cat-funding-line: oklch(0.494 0.101 59.5);
+  --color-cat-funding-fill: oklch(0.9 0.034 59.5);
 
-  --color-cat-immigration-ink: oklch(0.42 0.165 14.7);
-  --color-cat-immigration-line: oklch(0.472 0.173 14.7);
-  --color-cat-immigration-fill: oklch(0.945 0.027 14.7);
+  --color-cat-immigration-ink: oklch(0.4 0.092 10.9);
+  --color-cat-immigration-line: oklch(0.4 0.1 10.9);
+  --color-cat-immigration-fill: oklch(0.9 0.034 10.9);
 
-  --color-cat-travel-ink: oklch(0.45 0.194 300.4);
-  --color-cat-travel-line: oklch(0.603 0.194 300.4);
-  --color-cat-travel-fill: oklch(0.945 0.03 300.4);
+  --color-cat-travel-ink: oklch(0.43 0.093 284.7);
+  --color-cat-travel-line: oklch(0.58 0.137 284.7);
+  --color-cat-travel-fill: oklch(0.9 0.034 284.7);
 
   /* Any other stage. It has no place in the journey order. */
-  --color-cat-other-ink: oklch(0.29 0.07 40);
-  --color-cat-other-line: oklch(0.29 0.08 40);
-  --color-cat-other-fill: oklch(0.945 0.018 40);
+  --color-cat-other-ink: oklch(0.243 0.037 52.8);
+  --color-cat-other-line: oklch(0.243 0.04 52.8);
+  --color-cat-other-fill: oklch(0.9 0.016 52.8);
 
-  /* ── The road surface ──────────────────────────────────────────────────────────────────
-   *
-   * VR-04 draws the road as an actual carriageway — a dark ribbon of asphalt with a dashed
-   * centre line — not as connectors between markers. These are the two tones that makes it
-   * one object rather than a diagram of one.
-   */
-  --color-road-surface: oklch(0.47 0.035 268);
-  --color-road-edge: oklch(0.27 0.045 268); /* the wall of the channel, and every shade */
-  --color-road-line: oklch(0.99 0.002 258);
+  /* For a stage of the contributor's own kind. They pick one, and brown is the default above.
+     The icon and the name tell these apart, so their bar for distance is lower. */
+  --color-own-plum-ink: oklch(0.271 0.064 328.2);
+  --color-own-plum-line: oklch(0.271 0.07 328.2);
+  --color-own-plum-fill: oklch(0.9 0.036 328.2);
+
+  --color-own-navy-ink: oklch(0.388 0.069 242.5);
+  --color-own-navy-line: oklch(0.388 0.075 242.5);
+  --color-own-navy-fill: oklch(0.9 0.036 242.5);
+
+  --color-own-olive-ink: oklch(0.341 0.075 126.9);
+  --color-own-olive-line: oklch(0.341 0.082 126.9);
+  --color-own-olive-fill: oklch(0.9 0.036 126.9);
+
+  --color-own-gold-ink: oklch(0.43 0.057 86.5);
+  --color-own-gold-line: oklch(0.567 0.082 86.5);
+  --color-own-gold-fill: oklch(0.9 0.036 86.5);
+
+  --color-own-grey-ink: oklch(0.43 0.004 314.9);
+  --color-own-grey-line: oklch(0.475 0.005 314.9);
+  --color-own-grey-fill: oklch(0.9 0.006 314.9);
+
+  /* ── The road: the shade along its strands, and the glint on them. ── */
+  --color-road-edge: oklch(0.24 0.008 85); /* the wall of the channel, and every shade */
+  --color-road-line: oklch(0.97 0.01 87);
 
   /*
    * The previous version, drawn behind the current one (FR-77).
@@ -225,7 +183,7 @@
    * side-by-side comparison. This tone is what remains of the overlay, used at ribbon
    * density where two columns will not fit.
    */
-  --color-shadow-route: oklch(0.87 0.008 258);
+  --color-shadow-route: oklch(0.79 0.018 87);
 
   /* ── Route maturity: the decision is that there is no maturity palette ─────────────────
    *
@@ -308,8 +266,8 @@ html {
    radius looks smaller drawn this way, so both are wider here. */
 @supports (corner-shape: squircle) {
   :root {
-    --radius-panel: 2.125rem;
-    --radius-control: 1.125rem;
+    --radius-panel: 1.625rem;
+    --radius-control: 0.9375rem;
   }
 
   .rounded-panel,
@@ -328,6 +286,7 @@ html {
 
 body {
   color: var(--color-ink-900);
+  letter-spacing: 0.01em;
 }
 
 /*
@@ -488,27 +447,6 @@ a[class*='rounded-control']:active {
   transform: scale(0.985);
 }
 
-/*
- * Links underline from the left rather than switching on.
- *
- * A background-size transition on a gradient, so no layout is touched and nothing reflows.
- * Applied by opt-in class, never globally: a underline that grows is right for a navigational
- * link and wrong for the fourteen underlined words inside a paragraph of route content.
- */
-.vx-underline {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-position: 0 100%;
-  background-repeat: no-repeat;
-  background-size: 0% 1px;
-  transition: background-size 200ms cubic-bezier(0.16, 1, 0.3, 1);
-  text-decoration: none;
-}
-
-.vx-underline:hover,
-.vx-underline:focus-visible {
-  background-size: 100% 1px;
-}
-
 /* A stage answers the pointer: its box fills, and its number settles forward. */
 .route-station-hit {
   transition: fill 140ms ease;
@@ -529,6 +467,11 @@ a[class*='rounded-control']:active {
     transform: translateY(-3px);
   }
 
+  /* Lifted off the field, so its shade falls further and softer. */
+  .route-station-link:hover .route-card-ground {
+    filter: drop-shadow(0 2px 2px oklch(0 0 0 / 0.08)) drop-shadow(0 14px 14px oklch(0 0 0 / 0.13));
+  }
+
   .route-station-link:not([aria-current]):hover .route-station-hit {
     stroke: var(--color-brand-500);
   }
@@ -536,6 +479,21 @@ a[class*='rounded-control']:active {
 
 .route-station-link:hover .route-station-mark {
   transform: scale(1.14);
+}
+
+/* Pressed, a stage goes down with the finger and touches the field. */
+.route-station-link:active .route-stage-card {
+  transform: translateY(2px);
+  transition-duration: 90ms;
+}
+
+.route-station-link:active .route-station-mark {
+  transform: scale(0.94);
+  transition-duration: 90ms;
+}
+
+.route-station-link:active .route-card-ground {
+  filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.12));
 }
 
 .route-station-link:focus-visible {
@@ -548,11 +506,11 @@ a[class*='rounded-control']:active {
 }
 
 /* The stretch between two stages leads somewhere, and shows it. */
-.route-road-link path {
+.route-road-link use {
   transition: stroke 140ms ease;
 }
 
-.route-road-link:hover path {
+.route-road-link:hover use {
   stroke: color-mix(in oklab, var(--color-brand-500) 22%, transparent);
 }
 
@@ -599,8 +557,8 @@ a[class*='rounded-control']:active {
    living outside `globals.css` where no contrast guard can see it and nothing keeps it in step
    with the ink scale — which is exactly the drift the token system exists to prevent.
 
-   So `#586075` below is **not a chosen colour**. It is `--color-ink-500`
-   (`oklch(0.5 0.015 258)`) converted to sRGB, and `tests/architecture/presentation.test.ts`
+   So `#5e5a52` below is **not a chosen colour**. It is `--color-ink-500`
+   (`oklch(0.4688 0.0136 84.6)`) converted to sRGB, and `tests/architecture/presentation.test.ts`
    recomputes that conversion on every commit and fails if the two ever disagree. Change the
    token and the test tells you this needs regenerating.
 
@@ -614,8 +572,8 @@ select.vx-field {
   /* Room for the arrow, so a long option label never runs underneath it. */
   padding-inline-end: 2rem;
 
-  /* --vx-chevron-ink: #586075 — see the note above; the test derives this from --color-ink-500. */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23586075' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5'/%3E%3C/svg%3E");
+  /* --vx-chevron-ink: #5e5a52 — see the note above; the test derives this from --color-ink-500. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235e5a52' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.625rem center;
   background-size: 1rem 1rem;
@@ -648,7 +606,12 @@ select.vx-field:disabled {
 
 /* The overview marks the stages on screen by quieting the rest. */
 [data-field-overview]:has([data-in-view]) [data-step-id] {
-  opacity: 0.35;
+  opacity: 0.42;
+}
+
+/* On paper a quiet colour stays a tint of itself. On the grey of the band it turns to mud. */
+[data-field-overview]:has([data-in-view]) .vx-ribbon-ground {
+  fill: var(--color-surface);
 }
 
 [data-field-overview] [data-step-id][data-in-view] {
@@ -670,6 +633,47 @@ select.vx-field:disabled {
 
 .vx-build-marks [aria-current] {
   font-weight: 600;
+}
+
+/* The way on stays in reach however long the part is. A low window has no room for it. */
+.vx-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-hairline);
+  background-color: var(--color-surface);
+  padding-block: 0.875rem;
+}
+
+@media (max-width: 39.98rem) {
+  .vx-form-actions > :first-child {
+    flex: 1;
+  }
+}
+
+@media (min-height: 32rem) {
+  .vx-form-actions {
+    --under: 0px;
+    position: sticky;
+    z-index: 10;
+    bottom: var(--under);
+  }
+
+  /* Whatever takes the focus stops above the bar. */
+  html:has(.vx-form-actions) {
+    scroll-padding-bottom: 6rem;
+  }
+}
+
+@media (min-height: 32rem) and (max-width: 767.98px) {
+  .vx-form-actions {
+    --under: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+
+  html:has(.vx-form-actions) {
+    scroll-padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
+  }
 }
 
 /* Zoom buttons need a script; without one they are not offered. */
@@ -735,8 +739,14 @@ select.vx-field:disabled {
     --panel-clear: calc(var(--panel-inline) + 1.5rem);
   }
 
-  .vx-workspace-body:has(> .vx-workspace-panel) :is([data-field-overview], [data-field-view]) {
+  .vx-workspace-body:has(> .vx-workspace-panel) [data-field-overview] {
     padding-inline-end: var(--panel-clear);
+  }
+
+  /* The field ends under the panel, so no slice of a card shows on the panel's far side. */
+  .vx-workspace-body:has(> .vx-workspace-panel) [data-field-view] {
+    margin-inline-end: calc(var(--panel-inline) - 1.25rem);
+    padding-inline-end: 2.75rem;
   }
 
   .vx-workspace-body:has(> .vx-workspace-panel) .vx-field-controls {
@@ -752,6 +762,17 @@ select.vx-field:disabled {
     border-radius: var(--radius-panel);
     box-shadow: var(--shadow-raised);
   }
+}
+
+/* A pinned part of a sheet is the same paper, so a band slides out of sight under it. */
+.vx-workspace-sheet .vx-glass {
+  background-color: var(--color-surface);
+  backdrop-filter: none;
+}
+
+/* Many bands together: the strands and the shade at the ends lie lighter than on one alone. */
+.vx-workspace-sheet .vx-ribbon::after {
+  opacity: 0.55;
 }
 
 @media (min-width: 48rem) and (min-aspect-ratio: 1 / 1) {
@@ -775,7 +796,7 @@ select.vx-field:disabled {
     margin-inline: var(--reach);
     padding-inline: calc(2rem - var(--reach));
     border-radius: var(--radius-panel);
-    outline: 1px solid oklch(0.23 0.05 268 / 0.05);
+    outline: 1px solid oklch(0 0 0 / 0.05);
     box-shadow: var(--shadow-raised);
   }
 
@@ -790,27 +811,32 @@ select.vx-field:disabled {
   }
 }
 
-/* The opening band. Its indigo lies under the flowers, and its words keep a plain side. */
+/* The opening band. Its words and its search lie on plain linen, and the flowers are seen whole
+   beside them: a petal showing faintly through a word looks like a stain. The linen is as wide as
+   the search, whatever the window, and it fades out behind the chart, so nothing is cut. */
 .vx-hero {
   position: relative;
-  background-image: linear-gradient(90deg, oklch(0.27 0.105 268 / 0.94) 30%, oklch(0.27 0.105 268 / 0.8) 54%, transparent 70%);
 }
 
 .vx-hero::before {
   position: absolute;
   inset: 0;
-  z-index: -20;
-  background-color: var(--color-brand-900);
+  z-index: -10;
+  background-image: linear-gradient(90deg, var(--color-surface-muted) 50rem, transparent 55rem);
+  mask-image: linear-gradient(black calc(100% - 4rem), transparent);
   content: '';
 }
 
-/* Too narrow for a side of its own: only the words keep a dark ground, and the flowers have an
+/* Too narrow for a side of its own: only the words keep a plain ground, and the flowers have an
    open band under them. The band gives way on a short screen, so the search stays in view. */
 @media (max-width: 63.99rem) {
   .vx-hero {
-    --band: clamp(3rem, 100svh - 34rem, 11rem);
+    --band: clamp(3rem, 100svh - 35rem, 11rem);
     overflow: clip;
-    background-image: none;
+  }
+
+  .vx-hero::before {
+    content: none;
   }
 
   .vx-hero-words {
@@ -823,14 +849,20 @@ select.vx-field:disabled {
     inset: -4rem -2.5rem 0;
     z-index: -10;
     background-image: linear-gradient(
-      oklch(0.27 0.105 268 / 0.94) calc(100% - var(--band)),
-      transparent calc(100% - var(--band) + 2rem)
+      var(--color-surface-muted) calc(100% - var(--band)),
+      transparent calc(100% - var(--band) + 1.5rem)
     );
     content: '';
   }
 }
 
-/* The road on the moving ground: a pale edge keeps every colour of road clear of the flowers,
+@media (max-height: 32rem) {
+  .vx-hero > div {
+    padding-top: 1.25rem;
+  }
+}
+
+/* The road on the moving ground: a sheath of plain ground keeps every colour of road clear of the flowers,
    and words outside a card carry their own outline. */
 .vx-road-casing {
   display: none;
@@ -871,35 +903,31 @@ select.vx-field:disabled {
    zoom controls, the phone tab bar, a pinned axis. Blur over a flat page shows nothing.
    The tint alone keeps text readable where blur is not supported. */
 .vx-glass {
-  background-color: oklch(1 0 0 / 0.94);
+  background-color: oklch(0.953 0.0156 86.4 / 0.94);
 }
 
 @supports (backdrop-filter: blur(1px)) {
   .vx-glass {
-    background-color: oklch(1 0 0 / 0.94);
-    backdrop-filter: blur(18px) saturate(1.5);
+    background-color: oklch(0.953 0.0156 86.4 / 0.94);
+    backdrop-filter: blur(18px);
   }
 }
 
-/* The same glass in the brand's own indigo, for the header. */
+/* The same glass in the colour of the page, for the header. */
 .vx-glass-deep {
-  background-color: oklch(0.27 0.105 268 / 0.97);
-}
-
-.vx-glass-deep :focus-visible {
-  outline-color: var(--color-accent);
+  background-color: oklch(0.9195 0.0169 88 / 0.98);
 }
 
 @supports (backdrop-filter: blur(1px)) {
   .vx-glass-deep {
-    background-color: oklch(0.27 0.105 268 / 0.97);
-    backdrop-filter: blur(18px) saturate(1.5);
+    background-color: oklch(0.9195 0.0169 88 / 0.98);
+    backdrop-filter: blur(18px);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .vx-glass-deep {
-    background-color: var(--color-brand-900);
+    background-color: var(--color-surface-muted);
     backdrop-filter: none;
   }
 
@@ -1022,6 +1050,8 @@ select.vx-field:disabled {
 
   details[open]::details-content {
     block-size: auto;
+    /* Room for the ring of a control that fills the width. */
+    overflow-clip-margin: 0.25rem;
   }
 }
 
@@ -1035,7 +1065,7 @@ select.vx-field:disabled {
 /* A quiet grid that moves with the road, so a reader feels the field travel under them. */
 @media (min-width: 48rem) {
   [data-field-view]:has([data-route-visual='road']) {
-    background-image: radial-gradient(circle, oklch(0.27 0.09 268 / 0.16) 1px, transparent 1.4px);
+    background-image: radial-gradient(circle, oklch(0.3 0.01 85 / 0.17) 1px, transparent 1.4px);
     background-size: 24px 24px;
     background-attachment: local;
   }
@@ -1069,6 +1099,19 @@ select.vx-field:disabled {
   overflow: visible;
 }
 
+/* From far away the strands thicken, so the route still reads as one coloured line. */
+[data-level='far'] .vx-strand {
+  stroke-width: calc(4.5px / var(--z));
+}
+
+[data-level='far'] .vx-strand-hollow {
+  stroke-width: calc(1.8px / var(--z));
+}
+
+[data-level='far'] .vx-glint {
+  display: none;
+}
+
 [data-level='far'] .vx-steady-text {
   font-size: calc(13px / var(--z));
 }
@@ -1097,15 +1140,20 @@ select.vx-field:disabled {
   margin: -1px;
 }
 
+/* The earlier of two versions: no colour of its own, but still ink on this paper. */
+.vx-earlier {
+  filter: grayscale(1) sepia(0.14) brightness(0.98);
+}
+
 /* The shade under a stage card, in the same light as every panel. */
 .route-card-ground {
-  filter: drop-shadow(0 1px 1px oklch(0.23 0.05 268 / 0.07))
-    drop-shadow(0 5px 6px oklch(0.23 0.05 268 / 0.06));
+  filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.07))
+    drop-shadow(0 5px 6px oklch(0 0 0 / 0.06));
 }
 
 /* A number stands on the road: a close shade where it touches and a longer one below. */
 .route-station-rim {
-  filter: drop-shadow(0 1px 1px oklch(0.2 0.05 268 / 0.22)) drop-shadow(0 4px 5px oklch(0.2 0.05 268 / 0.2));
+  filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.14)) drop-shadow(0 4px 5px oklch(0 0 0 / 0.12));
 }
 
 /* Things set into the page: the overview band, a field to type in, the slot a switch slides in. */
@@ -1119,9 +1167,12 @@ select.vx-field:disabled {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  /* The same fine strands the road is drawn with, laid lightly over every colour. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='168' height='28' fill='none' stroke='white' stroke-opacity='.26'%3E%3Cpath d='M0 14c28-14 56-14 84 0s56 14 84 0M0 10c28 16 56 16 84 0s56-16 84 0M0 18c14 9 28 9 42 0s28-9 42 0 28 9 42 0 28-9 42 0'/%3E%3C/svg%3E")
+    left center / 168px 100%;
   box-shadow:
-    inset 0 1px 2px oklch(0.2 0.05 268 / 0.16),
-    inset 0 -1px 1px oklch(0.2 0.05 268 / 0.1);
+    inset 0 1px 2px oklch(0 0 0 / 0.16),
+    inset 0 -1px 1px oklch(0 0 0 / 0.1);
 }
 
 .vx-field,

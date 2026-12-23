@@ -56,7 +56,7 @@ export default async function HowItWorksPage({
   return (
     <PageCanvas className="py-8 sm:py-10">
       <h1 className="text-title font-semibold text-ink-900">{t.howItWorks.title}</h1>
-      <p className="mt-2 max-w-prose text-panel text-ink-700">{t.howItWorks.lede}</p>
+      <p className="mt-3 max-w-prose text-panel text-ink-700">{t.howItWorks.lede}</p>
 
       {example === undefined || example.days === null ? null : (
         <>
@@ -86,7 +86,7 @@ export default async function HowItWorksPage({
               </h2>
               <Link
                 href={`/${locale}/routes/${example.route.slug}`}
-                className="inline-flex min-h-11 items-center text-body font-medium text-brand-700 hover:underline"
+                className="inline-flex min-h-11 items-center text-body font-medium text-brand-700 underline decoration-control underline-offset-4 hover:decoration-current"
               >
                 {t.howItWorks.openRoute}
               </Link>
@@ -156,7 +156,7 @@ function LongestStep({
 }: {
   graph: Parameters<typeof layout>[0]
   label: (step: string, length: string) => string
-  duration: (days: number) => string
+  duration: (days: number, longest?: number | null) => string
 }) {
   const frame = layout(graph, RIBBON)
   const longest = frame.nodes
@@ -177,7 +177,7 @@ function LongestStep({
         className={`block ${right ? 'text-right' : ''}`}
         style={right ? { paddingRight: `${100 - at}%` } : { paddingLeft: `${at}%` }}
       >
-        {label(longest.step.label, duration(longest.step.typicalDurationDays))}
+        {label(longest.step.label, duration(longest.step.typicalDurationDays, longest.step.longestDurationDays))}
       </span>
     </p>
   )

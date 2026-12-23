@@ -9,6 +9,7 @@ const LONG_VALUE = 170
 /** What was edited, in words. A field is named by its category. */
 function subjectOf(entry: HistoryEntry, t: Dictionary): string {
   if (entry.kind !== 'field') return t.route.historyKind[entry.kind]
+  if (entry.ownName) return entry.ownName
   const categories: Readonly<Record<string, string>> = t.fieldCategory
   return categories[entry.subject] ?? t.route.historyKind.field
 }
@@ -34,16 +35,16 @@ export function RouteHistoryList({
 
   return [...days].map(([day, rows]) => (
     <section key={day} className="@container mt-8">
-      <h3 className="vx-glass sticky top-(--shell-header) z-10 -mx-3 rounded-control px-3 py-2 text-body font-semibold text-ink-900">
+      <h3 className="sticky top-(--shell-header) z-10 border-b border-hairline bg-surface py-2.5 text-body font-semibold text-ink-900">
         {day}
       </h3>
-      <ol className="mt-1 divide-y divide-hairline">
+      <ol className="divide-y divide-hairline">
         {rows.map((entry, i) => {
           const reason = entry.reason === rows[i - 1]?.reason ? null : entry.reason
           return (
             <li
               key={entry.id}
-              className="grid gap-x-6 gap-y-0.5 py-2.5 text-meta @2xl:grid-cols-[10rem_minmax(0,1fr)_auto]"
+              className="grid gap-x-6 gap-y-0.5 py-3 text-meta @2xl:grid-cols-[12rem_minmax(0,1fr)_auto]"
             >
               <p className="text-ink-500">{subjectOf(entry, t)}</p>
               <div className="min-w-0 max-w-prose">

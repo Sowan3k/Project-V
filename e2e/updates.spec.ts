@@ -142,7 +142,7 @@ test.describe('the Updates page', () => {
     await page.goto('/en/updates')
     await expect(page.getByText(`Informational one ${tag}`)).toBeVisible()
 
-    // On a phone the filter is folded into a disclosure. A native <details> opens with
+    // The filter is folded into a disclosure at every width. A native <details> opens with
     // scripts off too, which is part of what this test proves.
     const fold = page.locator('summary', { hasText: 'Filter' })
     if (await fold.isVisible()) await fold.click()

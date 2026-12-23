@@ -24,8 +24,8 @@ export default function GlobalError({
           alignItems: 'center',
           justifyContent: 'center',
           padding: '2rem',
-          backgroundColor: '#ffffff',
-          color: '#25292f',
+          backgroundColor: '#e9e4d8',
+          color: '#1e1e1e',
           fontFamily:
             'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
           lineHeight: 1.6,
@@ -35,7 +35,7 @@ export default function GlobalError({
           <h1 style={{ fontSize: '1.75rem', lineHeight: 1.2, fontWeight: 600, margin: 0, letterSpacing: '-0.01em' }}>
             Vindeshi Express could not load
           </h1>
-          <p style={{ marginTop: '0.75rem', color: '#4a5058' }}>
+          <p style={{ marginTop: '0.75rem', color: '#403d38' }}>
             The fault is on our side. Your saved progress, dates and notes are not affected.
           </p>
           <div style={{ marginTop: '1.75rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
@@ -44,10 +44,10 @@ export default function GlobalError({
               onClick={reset}
               style={{
                 appearance: 'none',
-                border: '1px solid #1d3a6b',
-                borderRadius: '0.625rem',
-                backgroundColor: '#1d3a6b',
-                color: '#ffffff',
+                border: '1px solid #2e2e2e',
+                borderRadius: '0.5rem',
+                backgroundColor: '#2e2e2e',
+                color: '#f4efe4',
                 font: 'inherit',
                 fontWeight: 500,
                 minHeight: '2.75rem',
@@ -65,10 +65,10 @@ export default function GlobalError({
             <a
               href="/en"
               style={{
-                border: '1px solid #868b92',
-                borderRadius: '0.625rem',
-                backgroundColor: '#ffffff',
-                color: '#25292f',
+                border: '1px solid #837b6d',
+                borderRadius: '0.5rem',
+                backgroundColor: '#f4efe4',
+                color: '#1e1e1e',
                 font: 'inherit',
                 fontWeight: 500,
                 minHeight: '2.75rem',
@@ -81,7 +81,7 @@ export default function GlobalError({
             </a>
           </div>
           {error.digest === undefined ? null : (
-            <p style={{ marginTop: '1.75rem', fontSize: '0.875rem', color: '#5e646c' }}>
+            <p style={{ marginTop: '1.75rem', fontSize: '0.875rem', color: '#5e5a52' }}>
               Reference: <code>{error.digest}</code>
             </p>
           )}

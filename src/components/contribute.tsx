@@ -7,26 +7,30 @@ import {
 } from '@/app/[locale]/routes/[slug]/actions'
 import {
   CheckRow,
+  CheckRows,
   CONTROL,
   DISCLOSURE,
   FORM,
+  ownWords,
   numberedSteps,
   submitClass,
 } from '@/components/form-parts'
+import { LengthFields, OwnChoice, StageKindFields } from '@/components/own-choice'
 import { Caution } from '@/components/trust'
 import { ContributorLink, Disclosure, FormField } from '@/components/ui'
 import {
   CHALLENGE_REASONS,
   FIELD_APPLICABILITIES,
   FIELD_CATEGORIES,
+  FieldCategory,
   SOURCE_CLASSES,
-  STEP_CATEGORIES,
 } from '@/domain/enums'
 import type { SourceClass } from '@/domain/enums'
 import type { StageFit } from '@/domain/graph/compose'
 import { activeGraph } from '@/domain/graph/validate'
 import type { FirstFact } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { LIMITS, MAX_STAGE_DAYS } from '@/lib/contribution-input'
 import type { FieldView, RouteDetail, StepView } from '@/server/routes/read'
 
 /**
@@ -155,6 +159,18 @@ function CorrectForm({
         <p className="mt-1 text-body text-ink-700">{field.valueText}</p>
       </div>
 
+      {field.category === FieldCategory.other_information ? (
+        <FormField label={t.own.information} hint={t.own.informationHint} size="compact">
+          <input
+            type="text"
+            name="ownName"
+            maxLength={LIMITS.ownKind}
+            defaultValue={field.ownName ?? ''}
+            className={CONTROL}
+          />
+        </FormField>
+      ) : null}
+
       <FormField label={t.contribute.proposedValue} size="compact">
         <textarea
           name="valueText"
@@ -236,7 +252,7 @@ function SourceAndScope({
       >
         <fieldset className="mt-1 mb-2">
           <legend className="sr-only">{t.contribute.applicability}</legend>
-          <div className="grid gap-0.5">
+          <CheckRows>
             {FIELD_APPLICABILITIES.map((scope) => (
               <CheckRow
                 key={scope}
@@ -247,7 +263,7 @@ function SourceAndScope({
                 {t.applicability[scope]}
               </CheckRow>
             ))}
-          </div>
+          </CheckRows>
           <p className="mt-1 text-meta text-ink-500">{t.contribute.applicabilityHint}</p>
         </fieldset>
       </Disclosure>
@@ -279,22 +295,22 @@ export function AddFieldForm({
         <input type="hidden" name="slug" value={route.slug} />
         <input type="hidden" name="stepId" value={step.id} />
 
-        <FormField label={t.contribute.fieldCategory} size="compact">
-          <select
-            key={startKind}
-            name="category"
-            required
-            className={CONTROL}
-            defaultValue={startKind ?? ''}
-          >
-            <ChooseOne dictionary={t} />
-            {FIELD_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {t.fieldCategory[category]}
-              </option>
-            ))}
-          </select>
-        </FormField>
+        <OwnChoice
+          key={startKind}
+          name="category"
+          label={t.contribute.fieldCategory}
+          size="compact"
+          choices={FIELD_CATEGORIES.map((value) => ({ value, label: t.fieldCategory[value] }))}
+          empty={{ label: t.contribute.chooseOne, allowed: false }}
+          defaultValue={startKind ?? ''}
+          own={{
+            value: FieldCategory.other_information,
+            name: 'ownName',
+            label: t.own.information,
+            hint: t.own.informationHint,
+          }}
+          className={CONTROL}
+        />
 
         {startKind === null ? null : (
           <p className="text-meta text-ink-900">{t.build.kindHelp[startKind]}</p>
@@ -342,27 +358,8 @@ export function AddStepForm({
           <input type="text" name="label" required className={CONTROL} />
         </FormField>
 
-        <FormField label={t.contribute.stepCategory} size="compact">
-          <select name="category" required className={CONTROL} defaultValue="">
-            <ChooseOne dictionary={t} />
-            {STEP_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {t.stepCategory[category]}
-              </option>
-            ))}
-          </select>
-        </FormField>
-
-        <FormField label={t.build.days} size="compact">
-          <input
-            type="number"
-            name="typicalDurationDays"
-            min={0}
-            max={3650}
-            step={1}
-            className={CONTROL}
-          />
-        </FormField>
+        <StageKindFields label={t.contribute.stepCategory} category={null} className={CONTROL} words={ownWords(t)} />
+        <LengthFields max={MAX_STAGE_DAYS} className={CONTROL} words={t.length} />
 
         <FormField label={t.contribute.place} size="compact">
           <select name="place" className={CONTROL} defaultValue="">

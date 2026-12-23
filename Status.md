@@ -7,6 +7,50 @@ Read this first when starting a session, then [Phases.md](Phases.md) and [Test.m
 
 ---
 
+## Session 21: 2026-12-23
+
+By Claude Code
+
+**Goal:** let "something else" be anything, make the road feel alive, and set the whole site in one
+new theme. All three were asked for by the owner.
+
+- **A stage can have a kind of its own.** Whoever picks "Something else" names the kind and picks
+  one of sixteen icons and six colours. A study level, a route type and a piece of information can
+  be named too. The icons and colours are lists, so every choice passes the contrast checks.
+- **A length can be a range**, such as 30 to 60 days. The estimated fly window reaches the end of
+  the longest one, and it is still marked as an estimate.
+- **The road is a bundle of strands** (`src/renderer/strands.ts`). They draw together at each stage
+  and divide at a choice. A stage of three months or more has a root for each month. Nothing is
+  random and nothing knows which route it draws, so invariant 24 holds.
+- **The road moves when it is touched** (`src/components/field-motion.ts`). The strands stretch and
+  spring back, and the cards swing from their numbers. At rest the drawing is the one the server
+  sent. It keeps still for a reader who asked for less motion, and without JavaScript.
+- **The Zen Linen theme.** Linen ground, near-black buttons, one coral accent. Inter for reading,
+  Playfair Display for headings, JetBrains Mono for codes, Mina for the Bengali. It replaces
+  the white and blue look. The stage colours were refitted, because several fell under 3:1 once the
+  page stopped being white. The contrast tests now measure against both grounds.
+
+**The live database moves to Prisma Postgres**, by the owner's decision, because nobody could reach
+the old Neon account. Supabase was prepared first and then dropped, because its free plan was full.
+
+- It is linked in Vercel under Storage with the prefix `VINDESHIEXPRESS`, beside the old one, because Vercel
+  does not let two linked databases share a name. `src/lib/database-address.ts` prefers it as soon as it is
+  there. Unlinking it puts the site back on the old database.
+- **The site runs in Singapore now** (`vercel.json`), because the new database is there. From Washington
+  one small query took 1.6 seconds. From Singapore it takes 0.1. Move both together or neither.
+- **Vercel now applies migrations before it builds** (`vercel-build`, `scripts/db/prepare-deploy.ts`).
+  Vercel already holds the address, so nobody copies a password. If a migration fails the build
+  fails, and the live version stays live.
+- **A preview never changes a database that holds a table.** It may fill a new and empty one. That is how
+  the new database gets its tables before the merge.
+- The build prints no host and no login. Tried on local databases: old, new and empty, filled,
+  missing, unreachable, and one where the migration fails.
+
+Two migrations are new: `20261223150000_anything_else` adds two enum values, and
+`20261223160000_own_kinds` adds two types and seven nullable columns. Neither changes a row.
+
+---
+
 ## Session 20: 2026-12-23
 
 By Claude Code

@@ -69,10 +69,15 @@ A route is a graph, not a list, so it draws as one. This is a part of the German
 forks three ways: apply directly, apply through uni-assist, or get a VPD first. The three meet
 again at university admission. Drag the field to follow the road, or zoom out to see all of it.
 
+The road is a bundle of fine strands. They draw together at each stage and divide at a choice, and
+from three months up a stage grows a root for every month it takes. The strands give when you touch
+them and then settle back. The server draws the road at rest, so none of this is needed to read it,
+and it stays still if your device asks for less motion.
+
 To the right is the route's standing, stated plainly: experimental, no second contributor has
 checked it, and nothing here has been checked by an authority.
 
-![The route page for Bangladesh to Germany, with 18 stages and about 36 months. The road runs from stage 5, "Check which application channel your university uses", and splits under the label "Choose one" into stages 6, 7 and 8. They join again at stage 9, "University admission". A panel headed "About this route" shows who the route is for, a button to open stage 1, and a section headed "Before you rely on this route"](docs/screenshots/route-road.png)
+![The route page for Bangladesh to Germany, with 18 stages and about 36 months. The road is a bundle of fine strands. It runs from stage 5, "Check which application channel your university uses", and splits under the label "Choose one" into stages 6, 7 and 8. They join again at stage 9, "University admission". A panel headed "About this route" shows who the route is for, a button to open stage 1, and a section headed "Before you rely on this route"](docs/screenshots/route-road.png)
 
 ### A field, and where it came from
 
@@ -84,7 +89,7 @@ Inside, the information is grouped by **who is making the claim**. An official r
 experience can never merge into one field or overwrite each other. Each one says what kind of
 source it has and whether anyone has confirmed it.
 
-![Stage 14, "Wait for appointment eligibility", open beside its road. The road shows a long red stretch marked "about 27 months". The panel links to the stages before and after it. Under "From official and institutional sources" it warns that the queue is separate from visa processing and is more than 27 months, says it applies to applicants from Bangladesh, and is marked "Official source" and "Not yet confirmed by anyone"](docs/screenshots/step-fields.png)
+![Stage 14, "Wait for appointment eligibility", open beside its road. The road shows a long bundle of dark red strands marked "about 27 months", with a small stem for each month. The panel links to the stages before and after it. Under "From official and institutional sources" it warns that the queue is separate from visa processing and is more than 27 months, says it applies to applicants from Bangladesh, and is marked "Official source" and "Not yet confirmed by anyone"](docs/screenshots/step-fields.png)
 
 ### Adding a route
 
@@ -94,6 +99,9 @@ the stages and the name.
 Programmes differ, so each stage says who needs it. An MOI letter can be another way to do IELTS. A
 GRE can be for some programmes only. Anyone can rename a stage, move it, or add one that is not on
 the list, and the road draws the branches from those answers. Nothing is ticked in advance.
+
+A stage that fits none of the kinds can have its own. Its contributor names the kind, then picks an
+icon and a colour from a short list. Any stage can say how long it takes, as one number or a range.
 
 ![The second part of the guide, headed "What are its stages?". Four stages are ticked. "Choose programmes" and "Take IELTS or a similar test" say "Everyone does this". "Get a medium of instruction (MOI) letter" says "Another way to do the stage above". "Take GRE or GMAT" says "Only some programmes need this"](docs/screenshots/add-route.png)
 
@@ -173,22 +181,29 @@ a Prisma client extension, or a Postgres trigger.
 
 ## Built with
 
-Next.js 15 and React 19 on the App Router, TypeScript in strict mode, Prisma against Neon
-serverless Postgres, Auth.js for Google sign-in, Tailwind for styling, Vitest and Playwright for
+Next.js 15 and React 19 on the App Router, TypeScript in strict mode, Prisma against
+Prisma Postgres, Auth.js for Google sign-in, Tailwind for styling, Vitest and Playwright for
 tests, deployed on Vercel.
 
 The route visuals are a data-driven SVG renderer built from hand-authored primitives, with no
-chart library. A road segment, a junction, a step marker, a branch and a shadow segment are drawn
-once each; every route in existence is assembled from those.
+chart library. A strand, a stage card, a mark and a band are drawn once each; every route in
+existence is assembled from those.
+
+Every colour, size and corner comes from one set of tokens in `src/app/globals.css`: a linen ground,
+near-black actions and one coral accent. Text is set in Inter, headings in Playfair Display and the
+Bengali in Mina. The site serves the fonts itself. A test measures the contrast of the text
+and stage colours.
 
 **The read path works with JavaScript switched off.** That is not a boast, it is the requirement:
 a student in Dhaka on a slow connection is the person this is for. Search, ribbons, roads, steps,
 fields, sources and history all render on the server and need no script to be read.
 
-Three client components exist, and the list is asserted by a test so that a fourth is a decision
-rather than a drift: the two error boundaries, which Next requires to be client components and
-which ship only after something has already failed, and a pointer glow that renders nothing on
-the server, nothing on first paint, and that nothing depends on.
+Nine client components exist, and the list is asserted by a test so that a tenth is a decision
+rather than a drift. Two are the error pages, which Next requires to be client components. Two draw
+the moving flowers behind the page. One lets you drag and zoom the road. One lets you reorder a list.
+One marks the section you are in.
+Two help with the forms: they show one part at a time, and open the box for your own words. Without
+any of them the pages still read and the forms still send.
 
 The same rule is why there is no analytics, no tracking and no error-reporting SDK. Server errors
 are logged through Next's own `onRequestError` hook as structured JSON, so the digest a reader is
@@ -204,6 +219,9 @@ cp .env.example .env.local     # fill in DATABASE_URL, AUTH_SECRET and the Googl
 npm run db:deploy              # apply migrations
 npm run dev                    # http://localhost:3000
 ```
+
+On Vercel the build applies new migrations to the live database first. If one fails, the build fails
+and the live version stays. A preview build never changes a database that already holds tables.
 
 ```bash
 npm run lint                   # eslint, including the database import boundary

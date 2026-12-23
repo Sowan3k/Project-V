@@ -43,9 +43,9 @@ export function Tasks({
                   >
                     <span
                       style={{
-                        borderRadius: 'calc(var(--radius-control) - 0.375rem)',
+                        borderRadius: 'calc(var(--radius-control) / 3)',
                       }}
-                      className={`flex size-5 items-center justify-center border-2 transition-colors ${done ? 'border-brand-700 bg-brand-700 text-white' : 'border-control bg-surface text-transparent group-hover:border-brand-700 group-hover:text-brand-700'}`}
+                      className={`flex size-5 items-center justify-center border-2 transition-colors ${done ? 'border-brand-700 bg-brand-700 text-surface' : 'border-control bg-surface text-transparent group-hover:border-brand-700 group-hover:text-brand-700'}`}
                     >
                       <Check />
                     </span>

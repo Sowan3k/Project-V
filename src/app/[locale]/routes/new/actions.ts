@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 
 import type { SimilarRoute } from '@/components/form-steps'
-import { ROUTE_MECHANISMS, STEP_CATEGORIES, STUDY_LEVELS } from '@/domain/enums'
+import { ROUTE_MECHANISMS, STUDY_LEVELS } from '@/domain/enums'
 import { STAGE_FITS } from '@/domain/graph/compose'
 import { MAX_STARTER_STAGES } from '@/domain/starter-stages'
 import {
@@ -12,11 +12,11 @@ import {
   countryCode,
   LIMITS,
   optionalEnum,
-  optionalWholeNumber,
   requiredEnum,
   requiredText,
 } from '@/lib/contribution-input'
 import { text } from '@/lib/form-fields'
+import { ownName, stageKind, stageLength } from '@/lib/stage-input'
 import { currentViewer } from '@/server/auth'
 import { createRoute, type NewStage } from '@/server/revisions/service'
 import { searchRoutes } from '@/server/routes/read'
@@ -55,8 +55,6 @@ function slugFrom(title: string, origin: string, destination: string): string {
   return `${origin.toLowerCase()}-${destination.toLowerCase()}-${words || 'route'}-${suffix}`
 }
 
-const MAX_STAGE_DAYS = 3650
-
 /** The ticked stages, in the order the form lists them. */
 function chosenStages(formData: FormData): NewStage[] {
   const ids = formData.getAll('stage').filter((id): id is string => typeof id === 'string')
@@ -66,12 +64,9 @@ function chosenStages(formData: FormData): NewStage[] {
   }
   return chosen.map((id) => ({
     label: requiredText(formData, `label-${id}`, { max: LIMITS.stepLabel, label: 'A stage name' }),
-    category: requiredEnum(formData, `category-${id}`, STEP_CATEGORIES, 'The kind of stage'),
+    ...stageKind(formData, `-${id}`),
     fit: optionalEnum(formData, `fit-${id}`, STAGE_FITS, 'How a stage fits') ?? 'everyone',
-    typicalDurationDays: optionalWholeNumber(formData, `days-${id}`, {
-      max: MAX_STAGE_DAYS,
-      label: 'The usual length',
-    }),
+    ...stageLength(formData, `-${id}`),
   }))
 }
 
@@ -138,11 +133,13 @@ export async function createRouteAction(formData: FormData): Promise<void> {
     originCountry: origin,
     destinationCountry: destination,
     studyLevel: requiredEnum(formData, 'studyLevel', STUDY_LEVELS, 'Study level'),
+    studyLevelName: ownName(formData, 'studyLevelName', 'The level'),
     intake: boundedOptionalText(formData, 'routeIntake', {
       max: LIMITS.intake,
       label: 'The intake',
     }),
     mechanism: optionalEnum(formData, 'mechanism', ROUTE_MECHANISMS, 'Route type'),
+    mechanismName: ownName(formData, 'mechanismName', 'The route type'),
     title,
     summary: boundedOptionalText(formData, 'summary', {
       max: LIMITS.summary,

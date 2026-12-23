@@ -62,7 +62,7 @@ export default async function SignInPage({
   return (
     <PageCanvas sheet="narrow" className="py-8 sm:py-10">
       <h1 className="text-title font-semibold text-ink-900">{t.auth.signInTitle}</h1>
-      <p className="mt-2 max-w-prose text-panel text-ink-700">{t.auth.signInLede}</p>
+      <p className="mt-3 max-w-prose text-panel text-ink-700">{t.auth.signInLede}</p>
 
       {configured ? (
         <form
@@ -87,7 +87,7 @@ export default async function SignInPage({
         <p className="mt-1 text-body text-ink-700">{t.auth.whatWeStoreBody}</p>
         <Link
           href={`/${locale}/privacy`}
-          className="inline-flex min-h-11 items-center text-body font-medium text-brand-700 hover:underline"
+          className="inline-flex min-h-11 items-center text-body font-medium text-brand-700 underline decoration-control underline-offset-4 hover:decoration-current"
         >
           {t.footer.privacy}
         </Link>

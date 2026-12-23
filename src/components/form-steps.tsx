@@ -79,6 +79,8 @@ export function FormSteps({
       const title = control('title')
       const words = (name: string) => {
         const select = control(name)
+        const own = control(`${name}Name`)?.value.trim()
+        if (own) return own
         return select instanceof HTMLSelectElement && select.value !== ''
           ? (select.selectedOptions[0]?.text ?? '')
           : ''

@@ -14,13 +14,15 @@ import {
   DISCLOSURE,
   FORM,
   numberedSteps,
+  ownWords,
   RadioRows,
   submitClass,
 } from '@/components/form-parts'
+import { LengthFields, StageKindFields } from '@/components/own-choice'
 import { Disclosure, FormField } from '@/components/ui'
-import { STEP_CATEGORIES, STEP_EDGE_KINDS } from '@/domain/enums'
+import { STEP_EDGE_KINDS } from '@/domain/enums'
 import type { Dictionary } from '@/i18n/dictionaries/en'
-import { ARCHIVE_INTENT, RESTORE_INTENT } from '@/lib/contribution-input'
+import { ARCHIVE_INTENT, MAX_STAGE_DAYS, RESTORE_INTENT } from '@/lib/contribution-input'
 import type { RouteDetail, RouteStructure, StructureStep } from '@/server/routes/read'
 
 /**
@@ -134,17 +136,15 @@ export function ReviseStepForm({
           />
         </FormField>
 
-        <FormField label={t.structure.stepCategory} size="compact">
-          <select name="category" defaultValue={step.category} className={CONTROL}>
-            {STEP_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {t.stepCategory[category]}
-              </option>
-            ))}
-          </select>
-        </FormField>
+        <StageKindFields
+          label={t.structure.stepCategory}
+          category={step.category}
+          own={step.own}
+          className={CONTROL}
+          words={ownWords(t)}
+        />
 
-        <div className="grid gap-4 @md:grid-cols-2 @md:items-end">
+        <div className="grid gap-4 @md:grid-cols-2">
           <FormField label={t.structure.earliestStart} size="compact">
             <input
               type="number"
@@ -156,17 +156,13 @@ export function ReviseStepForm({
               className={CONTROL}
             />
           </FormField>
-          <FormField label={t.structure.typicalDuration} size="compact">
-            <input
-              type="number"
-              name="typicalDurationDays"
-              min={0}
-              max={3650}
-              step={1}
-              defaultValue={step.typicalDurationDays ?? ''}
-              className={CONTROL}
-            />
-          </FormField>
+          <LengthFields
+            from={step.typicalDurationDays}
+            to={step.longestDurationDays}
+            max={MAX_STAGE_DAYS}
+            className={CONTROL}
+            words={t.length}
+          />
         </div>
         <p className="-mt-2 text-meta text-ink-500">{t.structure.timingExplainer}</p>
 

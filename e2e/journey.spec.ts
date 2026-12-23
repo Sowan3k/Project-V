@@ -168,7 +168,7 @@ test.describe('a private journey', () => {
     // FR-42, §16.5: asked once the stage is done, with the recorded date said back.
     const prompt = page.getByRole('region', { name: /was this step still accurate/i })
     await expect(prompt).toBeVisible()
-    await expect(prompt).toContainText('2026-03-12')
+    await expect(prompt).toContainText('12 Mar 2026')
     await expect(prompt.getByRole('button', { name: /still accurate/i })).toBeVisible()
     await expect(prompt.getByRole('link', { name: /something was different/i })).toBeVisible()
 

@@ -4,9 +4,10 @@ import { notFound } from 'next/navigation'
 import { BuildOutline } from '@/components/build-guide'
 import { FormSteps } from '@/components/form-steps'
 import { PageCanvas } from '@/components/layout'
+import { OwnChoice } from '@/components/own-choice'
 import { StagePicker } from '@/components/stage-picker'
 import { buttonClass, FormField, inputClass, LinkButton } from '@/components/ui'
-import { ROUTE_MECHANISMS, STUDY_LEVELS } from '@/domain/enums'
+import { ROUTE_MECHANISMS, RouteMechanism, STUDY_LEVELS, StudyLevel } from '@/domain/enums'
 import { isLocale } from '@/i18n/config'
 import { getDictionary } from '@/i18n/get-dictionary'
 import { LIMITS } from '@/lib/contribution-input'
@@ -74,7 +75,7 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
   )
 
   const nav = (part: 'first' | 'middle') => (
-    <div className="vx-script mt-8 flex flex-wrap items-center gap-3">
+    <div className="vx-script vx-form-actions mt-6">
       <button type="button" data-next className={`vx-press ${buttonClass('primary')}`}>
         {t.build.next}
       </button>
@@ -83,7 +84,7 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
   )
 
   return (
-    <PageCanvas sheet="narrow" className="py-10">
+    <PageCanvas sheet="narrow" className="pt-10 pb-6">
       <div className="max-w-160">
         <h1 className="text-title font-semibold text-ink-900">{t.contribute.createRoute}</h1>
 
@@ -126,32 +127,44 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
                     {countries}
                   </select>
                 </FormField>
-                <FormField label={t.search.studyLevel}>
-                  <select name="studyLevel" className={INPUT}>
-                    {STUDY_LEVELS.map((level) => (
-                      <option key={level} value={level}>
-                        {t.studyLevel[level]}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-                <FormField label={t.search.mechanism}>
-                  <select name="mechanism" className={INPUT} defaultValue="">
-                    <option value="">{t.search.any}</option>
-                    {ROUTE_MECHANISMS.map((mechanism) => (
-                      <option key={mechanism} value={mechanism}>
-                        {t.routeMechanism[mechanism]}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
+                {/* Each keeps its own column, so the words for "other" open under their list. */}
+                <div className="grid content-start gap-6">
+                  <OwnChoice
+                    name="studyLevel"
+                    label={t.search.studyLevel}
+                    choices={STUDY_LEVELS.map((value) => ({ value, label: t.studyLevel[value] }))}
+                    defaultValue={STUDY_LEVELS[0]}
+                    own={{
+                      value: StudyLevel.other,
+                      name: 'studyLevelName',
+                      label: t.own.level,
+                      hint: t.own.levelHint,
+                    }}
+                    className={INPUT}
+                  />
+                </div>
+                <div className="grid content-start gap-6">
+                  <OwnChoice
+                    name="mechanism"
+                    label={t.search.mechanism}
+                    choices={ROUTE_MECHANISMS.map((value) => ({ value, label: t.routeMechanism[value] }))}
+                    empty={{ label: t.search.any, allowed: true }}
+                    own={{
+                      value: RouteMechanism.other_mechanism,
+                      name: 'mechanismName',
+                      label: t.own.mechanism,
+                      hint: t.own.mechanismHint,
+                    }}
+                    className={INPUT}
+                  />
+                </div>
               </div>
               <div
                 data-similar
                 hidden
                 tabIndex={-1}
                 role="status"
-                className="mt-6 rounded-control bg-brand-50 p-4 text-body text-ink-900 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-medium [&_a]:text-brand-700 [&_a]:underline"
+                className="mt-6 rounded-panel border border-hairline bg-surface p-4 text-body shadow-raised text-ink-900 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-medium [&_a]:text-brand-700 [&_a]:underline"
               >
                 <p className="font-semibold">{t.build.similarTitle}</p>
                 <p className="mt-1 text-ink-700">{t.build.similarNote}</p>
@@ -198,7 +211,7 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
                 <p data-review-none>{t.build.reviewNone}</p>
               </div>
               <p className="mt-6 text-meta text-ink-500">{t.contribute.createRouteLede}</p>
-              <div className="mt-4 flex flex-wrap items-center gap-3">
+              <div className="vx-form-actions mt-4">
                 <button type="submit" className={`vx-press ${buttonClass('primary')}`}>
                   {t.contribute.publish}
                 </button>

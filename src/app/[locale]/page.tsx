@@ -10,6 +10,7 @@ import { STUDY_LEVELS } from '@/domain/enums'
 import { estimatedDurationDays } from '@/domain/fly-window'
 import { isLocale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { levelName, mechanismName } from '@/i18n/own-names'
 import { getDictionary } from '@/i18n/get-dictionary'
 import { countryName } from '@/lib/country-name'
 import { Ribbon } from '@/renderer'
@@ -30,22 +31,22 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   return (
     <>
-      <section className="vx-hero pb-32">
-        <PageCanvas sheet="none" className="pt-10 sm:pt-16">
+      <section className="vx-hero pb-32 sm:pb-36 lg:pb-40">
+        <PageCanvas sheet="none" className="pt-10 sm:pt-16 lg:pt-20">
           <div className="@container">
             <div className="vx-hero-words">
               <h1
                 lang="bn"
-                className="font-bengali text-display leading-tight font-bold text-balance text-surface"
+                className="font-bengali text-display leading-tight font-bold text-balance text-ink-900"
               >
                 {t.landing.headlineBn}
               </h1>
-              <p className="mt-3 max-w-prose text-panel text-white/85">{t.landing.headline}</p>
+              <p className="mt-4 text-section font-semibold text-balance text-ink-700">{t.landing.headline}</p>
             </div>
             <form
               action={`/${locale}/routes`}
               method="get"
-              className="grid max-w-3xl grid-cols-2 gap-x-3 gap-y-4 rounded-panel bg-surface p-4 shadow-raised sm:p-5 lg:mt-8 @xl:grid-cols-[1fr_1fr_auto] @xl:items-end"
+              className="grid max-w-3xl grid-cols-[6fr_5fr] gap-x-3 gap-y-4 rounded-panel bg-surface p-4 shadow-raised sm:p-5 lg:mt-10 @xl:grid-cols-[1fr_1fr_auto] @xl:items-end"
             >
               {/* The headline promises routes from Bangladesh, so the search keeps to them. */}
               <input type="hidden" name="from" value="BD" />
@@ -108,8 +109,8 @@ function TimeChart({
   locale: string
 }) {
   const kind = (route: RouteSummary) =>
-    [t.studyLevel[route.studyLevel]]
-      .concat(route.mechanism === null ? [] : t.routeMechanism[route.mechanism].toLowerCase())
+    [levelName(route, t)]
+      .concat(mechanismName(route, t)?.toLowerCase() ?? [])
       .join(', ')
   const rows = routes
     .map((route) => ({
@@ -150,8 +151,8 @@ function TimeChart({
       aria-labelledby="time-chart"
       className="@container rounded-panel border border-hairline bg-surface shadow-raised"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 px-4 pt-4 sm:px-6">
-        <h2 id="time-chart" className="text-panel font-semibold text-ink-900">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 px-4 pt-5 sm:px-6">
+        <h2 id="time-chart" className="text-section font-semibold text-ink-900">
           {t.landing.chartTitle}
         </h2>
         <p className="text-meta text-ink-500">{t.landing.chartUnit}</p>
@@ -229,7 +230,7 @@ function TimeChart({
         <p className="border-t border-hairline px-4 py-2 sm:px-6">
           <Link
             href={`/${locale}/routes`}
-            className="inline-flex min-h-11 items-center text-body font-medium text-brand-700 hover:underline"
+            className="inline-flex min-h-11 items-center text-body font-medium text-brand-700 underline decoration-control underline-offset-4 hover:decoration-current"
           >
             {t.landing.allRoutes(total)}
           </Link>

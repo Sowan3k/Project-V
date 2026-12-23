@@ -1,6 +1,7 @@
 import type { AnnouncedChange, Disruption, ShadowComparison } from '@/domain/changes'
 import { compareVersions, isDisruptionActive } from '@/domain/changes'
 import type { ChangeSeverity, FieldApplicability, RouteChangeKind } from '@/domain/enums'
+import { STEP_CONTENT, stepShape } from '@/domain/graph/content'
 import type { RouteGraph } from '@/domain/graph/types'
 import { SEARCHABLE_LIFECYCLE_STATES } from '@/domain/lifecycle'
 import { prisma } from '@/server/db/client'
@@ -474,18 +475,8 @@ export async function shadowForChange(changeId: string): Promise<ChangeShadow | 
             select: {
               id: true,
               stepId: true,
-              label: true,
-              category: true,
-              earliestStartOffsetDays: true,
-              typicalDurationDays: true,
-              previous: {
-                select: {
-                  label: true,
-                  category: true,
-                  earliestStartOffsetDays: true,
-                  typicalDurationDays: true,
-                },
-              },
+              ...STEP_CONTENT,
+              previous: { select: STEP_CONTENT },
             },
           },
           stepEdgeRevision: {
@@ -532,10 +523,7 @@ export async function shadowForChange(changeId: string): Promise<ChangeShadow | 
       if (base !== undefined) {
         afterSteps.set(stepRevision.stepId, {
           ...base,
-          label: stepRevision.label,
-          category: stepRevision.category,
-          earliestStartOffsetDays: stepRevision.earliestStartOffsetDays,
-          typicalDurationDays: stepRevision.typicalDurationDays,
+          ...stepShape(stepRevision),
           archived: false,
         })
 
@@ -546,10 +534,7 @@ export async function shadowForChange(changeId: string): Promise<ChangeShadow | 
         } else {
           beforeSteps.set(stepRevision.stepId, {
             ...base,
-            label: was.label,
-            category: was.category,
-            earliestStartOffsetDays: was.earliestStartOffsetDays,
-            typicalDurationDays: was.typicalDurationDays,
+            ...stepShape(was),
             archived: false,
           })
         }

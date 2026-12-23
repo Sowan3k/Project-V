@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, type ReactNode } from 'react'
 
+import { fieldMotion } from './field-motion'
+
 /**
  * The field a route is read on.
  *
  * It is a native scroll container first, so touch, trackpad, scrollbars, arrow keys and a page
- * without JavaScript all work before any of this runs. The script adds dragging, zooming, and
- * travelling to the open stage.
+ * without JavaScript all work before any of this runs. The script adds dragging, zooming,
+ * travelling to the open stage, and the way a road moves (see `field-motion.ts`).
  *
  * Zoom changes how much is said, not only how big it is. Far out a stage is a number and only
  * the long waits are named; at reading size it has its name and time; close up it adds its
@@ -52,6 +54,7 @@ export function FieldViewport({
     /** True once the reader has chosen a zoom, after which a resize leaves it alone. */
     let chosen = false
     let frame = 0
+    const motion = fieldMotion(view, content)
 
     const mark = () => {
       const box = view.getBoundingClientRect()
@@ -174,6 +177,8 @@ export function FieldViewport({
     act('fit', () => glide(whole()))
 
     view.addEventListener('scroll', mark, { ...on, passive: true })
+    // On a phone the page scrolls and carries the field with it.
+    window.addEventListener('scroll', motion.carried, { ...on, passive: true, capture: true })
     view.addEventListener(
       'wheel',
       (event) => {
@@ -203,11 +208,35 @@ export function FieldViewport({
         if (event.pointerType !== 'mouse' || event.button !== 0) return
         if ((event.target as Element).closest('button, input, select, textarea, summary')) return
         cancelAnimationFrame(frame)
+        pull(0, 0)
+        speed = { x: 0, y: 0 }
+        moved = event.timeStamp
+        const stage = (event.target as Element).closest('.route-station-link')
+        if (stage !== null) motion.pressed(stage)
         drag = { x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop, moved: false }
       },
       on,
     )
-    let speed = 0
+    /** How the field moves, in pixels a second, and how far it is pulled past an end. */
+    let speed = { x: 0, y: 0 }
+    let past = { x: 0, y: 0 }
+    let moved = 0
+    /** Past an end the field gives a little and holds back more the further it is pulled. */
+    const give = (over: number) => (Math.sign(over) * 90 * Math.abs(over)) / (Math.abs(over) + 220)
+    const pull = (x: number, y: number) => {
+      past = { x, y }
+      content.style.translate = x === 0 && y === 0 ? '' : `${x.toFixed(1)}px ${y.toFixed(1)}px`
+    }
+    /** Scrolls to a place, and answers with how far beyond the ends that place is. */
+    const reach = (x: number, y: number) => {
+      view.scrollLeft = x
+      view.scrollTop = y
+      const over = (value: number, room: number) => (value < 0 ? value : room < 1 ? 0 : Math.max(0, value - room))
+      return {
+        x: over(x, view.scrollWidth - view.clientWidth),
+        y: over(y, view.scrollHeight - view.clientHeight),
+      }
+    }
     window.addEventListener(
       'pointermove',
       (event) => {
@@ -217,40 +246,70 @@ export function FieldViewport({
         if (!drag.moved && Math.hypot(dx, dy) < 5) return
         drag.moved = true
         view.dataset.dragging = ''
-        speed = speed * 0.6 - event.movementX * 0.4
-        view.scrollLeft = drag.left - dx
-        view.scrollTop = drag.top - dy
+        const passed = Math.max(4, event.timeStamp - moved) / 1000
+        moved = event.timeStamp
+        speed = {
+          x: speed.x * 0.6 - (event.movementX / passed) * 0.4,
+          y: speed.y * 0.6 - (event.movementY / passed) * 0.4,
+        }
+        const over = reach(drag.left - dx, drag.top - dy)
+        if (!calm.matches) pull(-give(over.x), -give(over.y))
+        motion.carried()
       },
       on,
     )
-    const release = () => {
+    /** A throw carries on and slows down. An end it runs into gives, and sends it back. */
+    const slide = () => {
+      let before = performance.now()
+      const tick = (now: number) => {
+        const passed = Math.min(0.032, (now - before) / 1000)
+        before = now
+        const slower = Math.exp(-4.2 * passed)
+        const axis = (at: number, room: number, out: number, going: number) => {
+          // Beyond an end a spring brings it home, damped just enough not to ring.
+          if (out !== 0) {
+            const next = going + (out * 260 - going * 27) * passed
+            const left = out - next * passed
+            return Math.sign(left) !== Math.sign(out) || Math.abs(left) < 0.4 ? { at, out: 0, going: 0 } : { at, out: left, going: next }
+          }
+          const next = at + going * passed
+          if (going !== 0 && (next < 0 || next > room))
+            return { at: next < 0 ? 0 : room, out: room < 1 ? 0 : -Math.sign(going) * 0.5, going: room < 1 ? 0 : going * 0.4 }
+          return { at: next, out: 0, going: Math.abs(going) < 24 ? 0 : going * slower }
+        }
+        const x = axis(along.x, view.scrollWidth - view.clientWidth, past.x, speed.x)
+        const y = axis(along.y, view.scrollHeight - view.clientHeight, past.y, speed.y)
+        along = { x: x.at, y: y.at }
+        speed = { x: x.going, y: y.going }
+        view.scrollLeft = x.at
+        view.scrollTop = y.at
+        pull(x.out, y.out)
+        motion.carried()
+        if (speed.x !== 0 || speed.y !== 0 || past.x !== 0 || past.y !== 0) frame = requestAnimationFrame(tick)
+      }
+      let along = { x: view.scrollLeft, y: view.scrollTop }
+      frame = requestAnimationFrame(tick)
+    }
+    const release = (event: PointerEvent) => {
       if (drag?.moved) {
         // The click that ends a drag must not open the stage under the pointer.
-        const stop = (event: Event) => {
-          event.preventDefault()
-          event.stopPropagation()
+        const stop = (click: Event) => {
+          click.preventDefault()
+          click.stopPropagation()
         }
         view.addEventListener('click', stop, { once: true, capture: true })
         setTimeout(() => {
           view.removeEventListener('click', stop, { capture: true })
           delete view.dataset.dragging
         })
-        // A flick carries on a little way and slows down.
-        const slide = () => {
-          speed *= 0.92
-          view.scrollLeft += speed
-          if (Math.abs(speed) > 0.6) frame = requestAnimationFrame(slide)
-        }
-        if (!calm.matches && Math.abs(speed) > 3) frame = requestAnimationFrame(slide)
+        // A pointer that waited before it let go did not throw anything.
+        if (event.timeStamp - moved > 90) speed = { x: 0, y: 0 }
+        if (calm.matches) pull(0, 0)
+        else slide()
       }
       drag = null
-      speed = 0
     }
-    window.addEventListener('pointerup', () => {
-      const flick = speed
-      release()
-      speed = flick
-    }, on)
+    window.addEventListener('pointerup', release, on)
     window.addEventListener('pointercancel', release, on)
     // Links and SVG are draggable by default, which would steal the gesture.
     view.addEventListener('dragstart', (event) => event.preventDefault(), on)
@@ -278,6 +337,7 @@ export function FieldViewport({
       watcher.disconnect()
       resizer.disconnect()
       cancelAnimationFrame(frame)
+      motion.stop()
     }
   }, [zooms])
 
@@ -300,7 +360,7 @@ export function FieldViewport({
   return (
     <div ref={root} data-field className={`relative flex min-h-0 min-w-0 flex-col ${className}`}>
       {overview === undefined ? null : (
-        <div data-field-overview className="border-b border-hairline bg-surface px-4 py-2.5">
+        <div data-field-overview className="border-b border-hairline bg-surface px-5 py-2.5 md:px-4">
           {overview}
         </div>
       )}

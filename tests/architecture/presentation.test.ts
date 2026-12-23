@@ -81,6 +81,15 @@ function scaleTokens(prefix: string): Set<string> {
   return names
 }
 
+/** The two colours everything is drawn on: a card, and the page itself. Neither is white. */
+function grounds(): (readonly [string, [number, number, number]])[] {
+  return ['surface', 'surface-muted'].map((name) => {
+    const token = themeTokens().get(name)
+    if (token === undefined) throw new Error(`--color-${name} is missing`)
+    return [name, oklchToRgb(...token)] as const
+  })
+}
+
 /** True when the sRGB conversion of an oklch triple lands inside the displayable cube. */
 function inGamut(rgb: readonly number[]): boolean {
   return rgb.every((v) => v >= -0.001 && v <= 1.001)
@@ -132,11 +141,13 @@ describe('WCAG contrast — every text token against every background it sits on
   })
 
   /** An input is found by its edge, so the edge is held to the non-text bar. */
-  it('draws form control edges at 3:1 on white (WCAG 1.4.11)', () => {
+  it('draws form control edges at 3:1 on a card and on the page (WCAG 1.4.11)', () => {
     const control = themeTokens().get('control')
     expect(control, '--color-control is missing').toBeDefined()
-    const ratio = contrast(oklchToRgb(...(control ?? [1, 0, 0])), oklchToRgb(1, 0, 0))
-    expect(ratio).toBeGreaterThanOrEqual(3)
+    for (const [name, ground] of grounds()) {
+      const ratio = contrast(oklchToRgb(...(control ?? [1, 0, 0])), ground)
+      expect(ratio, `control on ${name}`).toBeGreaterThanOrEqual(3)
+    }
   })
 
   /**
@@ -204,18 +215,19 @@ describe('the step categories are a measured palette, not a chosen one', () => {
     expect(clipping, 'These tokens are outside sRGB and will be clamped by the browser').toEqual([])
   })
 
-  it('meets AA for category ink on white and on its own fill', () => {
+  it('meets AA for category ink on both grounds and on its own fill', () => {
     const tokens = themeTokens()
-    const white = oklchToRgb(1, 0, 0)
     const failures: string[] = []
 
     for (const category of CATEGORIES) {
       const ink = tokens.get(`cat-${category}-ink`)
       const fill = tokens.get(`cat-${category}-fill`)
       if (!ink || !fill) continue
-      const onWhite = contrast(oklchToRgb(...ink), white)
+      for (const [name, ground] of grounds()) {
+        const ratio = contrast(oklchToRgb(...ink), ground)
+        if (ratio < 4.5) failures.push(`${category} ink on ${name}: ${ratio.toFixed(2)}`)
+      }
       const onFill = contrast(oklchToRgb(...ink), oklchToRgb(...fill))
-      if (onWhite < 4.5) failures.push(`${category} ink on white: ${onWhite.toFixed(2)}`)
       if (onFill < 4.5) failures.push(`${category} ink on its fill: ${onFill.toFixed(2)}`)
     }
 
@@ -224,7 +236,7 @@ describe('the step categories are a measured palette, not a chosen one', () => {
 
   /**
    * The road segment is a graphical object rather than text, so the bar is WCAG 1.4.11's
-   * 3:1 — but it *is* a bar. A pastel road on a white page is invisible to a reader with low
+   * 3:1 — but it *is* a bar. A pastel road on a pale page is invisible to a reader with low
    * vision, and the road is the product's primary metaphor (§8.5.3).
    */
   /**
@@ -240,9 +252,9 @@ describe('the step categories are a measured palette, not a chosen one', () => {
    * segment is a category icon and nothing else. Asserted here so that if either the tone or
    * the mark's colour moves again, this fails.
    */
-  it('meets 3:1 for the white mark on every category band', () => {
+  it('meets 3:1 for the pale mark on every category band', () => {
     const tokens = themeTokens()
-    const white = oklchToRgb(1, 0, 0)
+    const mark = grounds()[0]?.[1] ?? [0, 0, 0]
     const failures: string[] = []
 
     for (const category of CATEGORIES) {
@@ -251,21 +263,22 @@ describe('the step categories are a measured palette, not a chosen one', () => {
         failures.push(`cat-${category}-line missing`)
         continue
       }
-      const ratio = contrast(white, oklchToRgb(...band))
-      if (ratio < 3) failures.push(`white on cat-${category}-line: ${ratio.toFixed(2)}`)
+      const ratio = contrast(mark, oklchToRgb(...band))
+      if (ratio < 3) failures.push(`mark on cat-${category}-line: ${ratio.toFixed(2)}`)
     }
 
     expect(failures, 'The ribbon mark must stay above 3:1 on its band (WCAG 1.4.11)').toEqual([])
   })
 
-  it('meets 3:1 for every category line against the page', () => {
+  it('meets 3:1 for every category line against both grounds', () => {
     const tokens = themeTokens()
-    const white = oklchToRgb(1, 0, 0)
     for (const category of CATEGORIES) {
       const line = tokens.get(`cat-${category}-line`)
       if (!line) continue
-      const ratio = contrast(oklchToRgb(...line), white)
-      expect(ratio, `${category} line on white`).toBeGreaterThanOrEqual(3)
+      for (const [name, ground] of grounds()) {
+        const ratio = contrast(oklchToRgb(...line), ground)
+        expect(ratio, `${category} line on ${name}`).toBeGreaterThanOrEqual(3)
+      }
     }
   })
 
@@ -279,8 +292,7 @@ describe('the step categories are a measured palette, not a chosen one', () => {
   /**
    * Lines differ in lightness on purpose. Six hues at one lightness collapse into two or three
    * for a reader with red-green colour blindness, so every pair has to stay apart after the
-   * hue difference is taken away. The closest pair today is language and admission, at 0.120
-   * under protanopia; a change that brings any two closer than the bar fails here.
+   * hue difference is taken away. The closest pairs today are 0.116 apart; a change that brings any two closer than the bar fails here.
    */
   const MIN_DISTANCE = 0.115
 
@@ -347,6 +359,38 @@ describe('the step categories are a measured palette, not a chosen one', () => {
     expect(distance, `${pair} are ${distance.toFixed(3)} apart`).toBeGreaterThanOrEqual(
       MIN_DISTANCE,
     )
+  })
+
+  /**
+   * The colours a contributor can give a stage of their own kind. They meet the same bars as the
+   * six above. Their distance bar is lower, because such a stage also shows its own icon and name.
+   */
+  it('holds the contributor colours to the same contrast, and keeps them apart', () => {
+    const tokens = themeTokens()
+    const own = ['plum', 'navy', 'olive', 'gold', 'grey'].map((name) => {
+      const [ink, line, fill] = (['ink', 'line', 'fill'] as const).map((part) => {
+        const token = tokens.get(`own-${name}-${part}`)
+        if (token === undefined) throw new Error(`own-${name}-${part} missing`)
+        return token
+      })
+      return { name, ink: ink!, line: line!, fill: fill! }
+    })
+    for (const { name, ink, line, fill } of own) {
+      for (const [where, ground] of grounds()) {
+        expect(contrast(oklchToRgb(...ink), ground), `${name} ink on ${where}`).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(oklchToRgb(...line), ground), `${name} line on ${where}`).toBeGreaterThanOrEqual(3)
+      }
+      expect(contrast(oklchToRgb(...ink), oklchToRgb(...fill)), `${name} ink on its fill`).toBeGreaterThanOrEqual(4.5)
+      expect(fill[0], `${name} fill lightness`).toBe(tokens.get('cat-other-fill')?.[0])
+    }
+    const lines = [
+      ...CATEGORIES.map((c) => [c, tokens.get(`cat-${c}-line`)!] as const),
+      ...own.map(({ name, line }) => [name, line] as const),
+    ]
+    for (const [vision, matrix] of Object.entries(VISION)) {
+      const { pair, distance } = closestPair(lines, matrix)
+      expect(distance, `${vision}: ${pair}`).toBeGreaterThanOrEqual(0.07)
+    }
   })
 
   it('would catch the one-lightness palette this replaced', () => {
@@ -660,6 +704,15 @@ describe('the read path stays server rendered', () => {
    *
    *   `form-steps.tsx`  Shows "Add a route" one part at a time. The server renders every part,
    *                     so without it the form is one page that publishes the same route.
+   *
+   *   `own-choice.tsx`  A list whose last line is "something else". The script opens the box for
+   *                     the contributor's own words, and shows their icon and colour as they
+   *                     choose. The server renders the list, so without it the form still sends.
+   *
+   *   `nav-link.tsx`    Marks the current section in the header and the phone bar. Moving between
+   *                     pages does not draw the shell again, so the server's mark alone stayed on
+   *                     the first page opened. Without the script the server's mark is right.
+   *
    *   `sortable.tsx`    Rows a reader drags or moves with the arrow keys to compare them. A
    *                     plain list in the server's order without it, and nothing is saved.
    */
@@ -668,6 +721,8 @@ describe('the read path stays server rendered', () => {
     'src/app/global-error.tsx',
     'src/components/field-viewport.tsx',
     'src/components/form-steps.tsx',
+    'src/components/nav-link.tsx',
+    'src/components/own-choice.tsx',
     'src/components/page-ground.tsx',
     'src/components/sortable.tsx',
     'src/components/ui/phosphor-garden.tsx',
