@@ -39,6 +39,9 @@ async function main(): Promise<void> {
   if (action === 'refuse') stop('no address is set for production.')
   if (action === 'skip' || addresses === null) {
     console.log('database: this build does not change it.')
+    // Names only, never values. They show at once whether the prefix or the environment is wrong.
+    const names = Object.keys(process.env).filter((name) => /(DATABASE|POSTGRES)_/.test(name))
+    console.log(`database: ${process.env.VERCEL_ENV ?? 'local'} build, settings: ${names.sort().join(', ') || 'none'}`)
     return
   }
 
