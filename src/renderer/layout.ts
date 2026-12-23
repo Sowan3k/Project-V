@@ -42,7 +42,7 @@ export interface Density {
   readonly track: number
 }
 
-export const LABEL = { size: 16, line: 21, meta: 13, detail: 17, char: 0.5 } as const
+export const LABEL = { size: 16, line: 21, meta: 13, detail: 17, char: 0.565 } as const
 /** A stage's card. `drop` is the gap between the road and the card hanging below it. */
 export const CARD = { head: 36, pad: 14, first: 22, foot: 24, end: 14, drop: 24, width: 222 } as const
 export const CAPTION = 26
