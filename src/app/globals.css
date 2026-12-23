@@ -650,6 +650,23 @@ select.vx-field:disabled {
   opacity: 1;
 }
 
+/* A long form shows one part at a time. Without a script every part is on the page. */
+@media (scripting: enabled) {
+  [data-part][data-off] {
+    display: none;
+  }
+}
+
+.vx-build-marks [data-done],
+.vx-build-marks [aria-current] {
+  border-color: var(--color-brand-700);
+  color: var(--color-ink-900);
+}
+
+.vx-build-marks [aria-current] {
+  font-weight: 600;
+}
+
 /* Zoom buttons need a script; without one they are not offered. */
 @media (scripting: none) {
   .vx-script {

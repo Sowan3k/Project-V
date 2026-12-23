@@ -283,10 +283,18 @@ export interface CreateRouteInput extends Change {
   readonly mechanism?: RouteMechanismT | null
   readonly title: string
   readonly summary?: string | null
+  /** Stages in order, each joined to the one before. Published with the route or not at all. */
+  readonly stages?: readonly NewStage[]
+}
+
+export interface NewStage {
+  readonly label: string
+  readonly category: StepCategoryT
+  readonly typicalDurationDays?: number | null
 }
 
 /**
- * Creates a route and its first revision.
+ * Creates a route and its first revision, with any stages it starts with.
  *
  * The creator is recorded for attribution but gains no ownership: there is no owner column,
  * and every revise function below is callable by anyone (FR-44, BR-01, D-18, invariant 3).
@@ -317,6 +325,34 @@ export async function createRoute(input: CreateRouteInput): Promise<{ routeId: s
     })
 
     await tx.route.update({ where: { id: route.id }, data: { currentRevisionId: revision.id } })
+
+    let previousId: string | null = null
+    for (const stage of input.stages ?? []) {
+      const step: { id: string } = await tx.step.create({ data: { routeId: route.id } })
+      const stepRevision = await tx.stepRevision.create({
+        data: {
+          stepId: step.id,
+          label: stage.label,
+          category: stage.category,
+          typicalDurationDays: stage.typicalDurationDays ?? null,
+          ...attribution(input),
+        },
+      })
+      await tx.step.update({ where: { id: step.id }, data: { currentRevisionId: stepRevision.id } })
+      if (previousId !== null) {
+        const edge = await tx.stepEdge.create({
+          data: { routeId: route.id, fromStepId: previousId, toStepId: step.id },
+        })
+        const edgeRevision = await tx.stepEdgeRevision.create({
+          data: { stepEdgeId: edge.id, kind: StepEdgeKind.sequential, ...attribution(input) },
+        })
+        await tx.stepEdge.update({
+          where: { id: edge.id },
+          data: { currentRevisionId: edgeRevision.id },
+        })
+      }
+      previousId = step.id
+    }
     return { routeId: route.id, revisionId: revision.id }
   })
 }

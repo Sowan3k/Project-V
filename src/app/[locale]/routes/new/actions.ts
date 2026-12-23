@@ -2,19 +2,23 @@
 
 import { redirect } from 'next/navigation'
 
-import { ROUTE_MECHANISMS, STUDY_LEVELS } from '@/domain/enums'
+import type { SimilarRoute } from '@/components/form-steps'
+import { ROUTE_MECHANISMS, STEP_CATEGORIES, STUDY_LEVELS } from '@/domain/enums'
+import { MAX_STARTER_STAGES } from '@/domain/starter-stages'
 import {
   boundedOptionalText,
   ContributionInputError,
   countryCode,
   LIMITS,
   optionalEnum,
+  optionalWholeNumber,
   requiredEnum,
   requiredText,
 } from '@/lib/contribution-input'
 import { text } from '@/lib/form-fields'
 import { currentViewer } from '@/server/auth'
-import { createRoute } from '@/server/revisions/service'
+import { createRoute, type NewStage } from '@/server/revisions/service'
+import { searchRoutes } from '@/server/routes/read'
 
 /**
  * Create a route — Phase 8, FR-13, VR-09.
@@ -28,13 +32,10 @@ import { createRoute } from '@/server/revisions/service'
  * and nothing else — there is no owner column, and the very next signed-in visitor can revise
  * every field in it.
  *
- * VR-09 shows a five-stage wizard: Basics → Build Road → Add Fields → Review → Publish. The
- * stages are real; the wizard is not how they are best served. Only the basics need a form of
- * their own, because until the route exists there is nothing to add steps *to*. Everything
- * after that happens in place on the route itself, where the contributor can see the road they
- * are building and the trust surface reacting to it — which is both the navigation principle
- * (progressive disclosure over a page per action, CLAUDE.md §7.1) and the more honest
- * arrangement: "Review" is just looking at the route, and "Publish" already happened.
+ * The form guides a newcomer through the journey, its stages and a name (VR-09). There is still
+ * one submission: the route and its stages are created together, so a road is never published
+ * half-made because somebody left between two forms. Facts are added on the route, one stage at
+ * a time, and `?build=1` keeps the guide beside the person who came from here.
  */
 
 function slugFrom(title: string, origin: string, destination: string): string {
@@ -51,6 +52,44 @@ function slugFrom(title: string, origin: string, destination: string): string {
   // and two people creating "germany-masters" on the same day is ordinary rather than an error.
   const suffix = Math.random().toString(36).slice(2, 7)
   return `${origin.toLowerCase()}-${destination.toLowerCase()}-${words || 'route'}-${suffix}`
+}
+
+const MAX_STAGE_DAYS = 3650
+
+/** The ticked stages, in the order the form lists them. */
+function chosenStages(formData: FormData): NewStage[] {
+  const ids = formData.getAll('stage').filter((id): id is string => typeof id === 'string')
+  const chosen = ids.filter((id) => text(formData, `use-${id}`) !== '')
+  if (chosen.length > MAX_STARTER_STAGES) {
+    throw new ContributionInputError('stage', `Add at most ${MAX_STARTER_STAGES} stages at once.`)
+  }
+  return chosen.map((id) => ({
+    label: requiredText(formData, `label-${id}`, { max: LIMITS.stepLabel, label: 'A stage name' }),
+    category: requiredEnum(formData, `category-${id}`, STEP_CATEGORIES, 'The kind of stage'),
+    typicalDurationDays: optionalWholeNumber(formData, `days-${id}`, {
+      max: MAX_STAGE_DAYS,
+      label: 'The usual length',
+    }),
+  }))
+}
+
+/** Routes that already cover the same journey, so a newcomer can improve one instead. */
+export async function similarRoutes(
+  locale: string,
+  from: string,
+  to: string,
+  level: string,
+): Promise<readonly SimilarRoute[]> {
+  const studyLevel = STUDY_LEVELS.find((known) => known === level)
+  if (studyLevel === undefined || !/^[A-Z]{2}$/.test(from) || !/^[A-Z]{2}$/.test(to)) return []
+  const { routes } = await searchRoutes({
+    originCountry: from,
+    destinationCountry: to,
+    studyLevel,
+  })
+  return routes
+    .slice(0, 5)
+    .map((route) => ({ title: route.title, href: `/${locale}/routes/${route.slug}` }))
 }
 
 /**
@@ -108,9 +147,9 @@ export async function createRouteAction(formData: FormData): Promise<void> {
       label: 'The summary',
     }),
     reason: boundedOptionalText(formData, 'reason', { max: LIMITS.note, label: 'The reason' }),
+    stages: chosenStages(formData),
   })
 
-  // Straight to the route, which is where the rest of VR-09's stages happen: add the steps,
-  // add the fields, and look at what you built. Nothing is waiting for approval.
-  redirect(`/${locale}/routes/${slug}`)
+  // Straight to the route, with the guide open. Nothing is waiting for approval.
+  redirect(`/${locale}/routes/${slug}?build=1#build-guide`)
 }

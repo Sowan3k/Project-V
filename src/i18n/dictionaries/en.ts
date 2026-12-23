@@ -22,6 +22,7 @@ import type {
   DisruptionBearing,
   StepChangeMark,
 } from '@/domain/changes'
+import type { StarterStageId } from '@/domain/starter-stages'
 import type { LinkCautionId } from '@/domain/links'
 import type { AttentionReason, FieldGroupId, FieldSignalId, RouteCautionId } from '@/domain/trust'
 
@@ -545,7 +546,7 @@ export const en = {
   },
 
   fieldCategory: {
-    requirement: 'Requirement',
+    requirement: 'Rule or requirement',
     procedure: 'Procedure',
     document: 'Document',
     contact: 'Contact',
@@ -807,6 +808,104 @@ export const en = {
 
   },
 
+  /** The guide for somebody adding a route. It appears for nobody else. */
+  build: {
+    progress: 'Steps to add a route',
+    next: 'Continue',
+    back: 'Back',
+    outline: [
+      'Say where the route goes.',
+      'Choose its stages, and change them to fit.',
+      'Add facts to each stage, with a link to the source.',
+    ],
+    parts: [
+      {
+        mark: 'Journey',
+        title: 'Where does it go?',
+        note: 'One route covers one country, one level and one way in.',
+      },
+      {
+        mark: 'Stages',
+        title: 'What are its stages?',
+        note: 'Tick the ones this route needs. Rename them, move them, or add your own.',
+      },
+      {
+        mark: 'Name',
+        title: 'Name it and add it',
+        note: 'Say what makes this route different from others to the same country.',
+      },
+    ],
+    sameCountry: 'Choose a different country from the one you start in.',
+    similarTitle: 'These routes already exist',
+    similarNote: 'If one is yours, open it and improve it. If not, press Continue again.',
+    titlePattern: '{level} in {country}',
+    reviewTitle: 'Its stages',
+    reviewNone: 'None yet. You can add them on the route.',
+
+    starter: {
+      choose: 'Choose programmes',
+      papers: 'Prepare academic papers',
+      test: 'Take a language test',
+      apply: 'Apply to the university',
+      scholarship: 'Apply for a scholarship',
+      offer: 'Get the admission letter',
+      funds: 'Show proof of funds',
+      'visa-papers': 'Prepare visa papers',
+      visa: 'Apply for the visa',
+      travel: 'Book travel',
+    } satisfies Record<StarterStageId, string>,
+    ownStage: 'Your own stage',
+    addOwn: 'Add your own stage',
+    edit: 'Change',
+    editStage: (name: string) => `Change ${name}`,
+    moveStage: (name: string) => `Move ${name}. Use the up and down arrow keys.`,
+    stageName: 'Stage name',
+    stageKind: 'Kind of stage',
+    stageKindHint: 'It sets the colour and icon. Pick the closest.',
+    days: 'Usual length in days (optional)',
+    orderNote: 'They join in this order. On the route you can also run stages side by side.',
+
+    guideTitle: 'Your route is live. Now add facts.',
+    guideNote: 'Open a stage, write one thing a student must know, and link the official page.',
+    guideEmpty: 'Your route is live. Now add its stages.',
+    guideProgress: (done: number, total: number) =>
+      `${done} of ${total} ${total === 1 ? 'stage has' : 'stages have'} a fact`,
+    guideStage: (facts: number, timed: boolean) =>
+      `${facts === 0 ? 'no facts' : facts === 1 ? '1 fact' : `${facts} facts`}${timed ? '' : ', no length'}`,
+    guideNext: (stage: string) => `Next: ${stage}`,
+    guideDone: 'Every stage has a fact. You can keep adding more at any time.',
+    guideClose: 'Finish the guide',
+    guideOpen: 'Guide me through this route',
+    addWhat: 'What do you want to add?',
+    addMore: 'The form has more kinds.',
+    kinds: {
+      requirement: 'A rule',
+      cost: 'A cost',
+      document: 'A document',
+      deadline: 'A deadline',
+      procedure: 'How to do it',
+      community_experience: 'Your experience',
+    } satisfies Partial<Record<FieldCategory, string>>,
+    kindHelp: {
+      requirement:
+        'Write the rule as the office states it. If it covers every stage, tick “Applies to this whole route”.',
+      cost: 'Give the amount and the currency, and say what it pays for.',
+      document: 'Name the document, who issues it, and whether it needs attestation or translation.',
+      deadline: 'Give the full date and what must be done by then.',
+      procedure: 'Say what to do first, then next, in short steps.',
+      community_experience: 'Say what happened and when. Leave out names and personal details.',
+    } satisfies Partial<Record<FieldCategory, string>>,
+    changeTitle: 'Change anything',
+    changeNote: 'You can do this now or later. The older version always stays in the history.',
+    change: {
+      add: 'Add a stage, with any name',
+      stages: 'Rename a stage, set its length, or take it off',
+      connect: 'Make a stage optional, or add another way',
+      name: 'Rename the route',
+    },
+    stageLength: 'This stage has no length yet. Add it under “Correct this step”.',
+  },
+
   contribute: {
     /*
      * Example values, not labels — Phase 12G.
@@ -851,7 +950,6 @@ export const en = {
     afterStepNone: 'Not connected yet',
     createRoute: 'Add a route',
     createRouteLede: 'It is published at once and marked experimental. Anyone signed in can improve it.',
-    createRouteNext: 'Next, you add its stages.',
     createRouteSignIn: 'Sign in to add a route.',
     chooseCountry: 'Choose a country',
     optional: '(optional)',

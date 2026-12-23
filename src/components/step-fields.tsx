@@ -15,6 +15,7 @@ import {
   type FieldGroupId,
   type FieldTrustInput,
 } from '@/domain/trust'
+import type { FirstFact } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
 import type { FieldView, RouteDetail, StepView } from '@/server/routes/read'
 
@@ -29,6 +30,8 @@ export function StepFields({
   route,
   locale,
   signedIn,
+  startOpen = false,
+  startKind = null,
   dictionary: t,
   now = new Date(),
 }: {
@@ -37,6 +40,9 @@ export function StepFields({
   route: RouteDetail
   locale: string
   signedIn: boolean
+  /** Opens the form for new information, for somebody following the guide. */
+  startOpen?: boolean
+  startKind?: FirstFact | null
   dictionary: Dictionary
   now?: Date
 }) {
@@ -80,7 +86,14 @@ export function StepFields({
       })}
 
       {signedIn ? (
-        <AddFieldForm step={step} route={route} locale={locale} dictionary={t} />
+        <AddFieldForm
+          step={step}
+          route={route}
+          locale={locale}
+          startOpen={startOpen}
+          startKind={startKind}
+          dictionary={t}
+        />
       ) : (
         <ContributionInvitation
           dictionary={t}

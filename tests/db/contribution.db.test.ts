@@ -22,8 +22,9 @@ import {
   confirmStepFields,
   createRoute,
   reviseField,
+  type NewStage,
 } from '../../src/server/revisions/service'
-import { getRouteBySlug, getRouteHistory, getStepFields } from '../../src/server/routes/read'
+import { getRouteBySlug, getRouteHistory, getRouteStructure, getStepFields } from '../../src/server/routes/read'
 
 /**
  * Phase 8 — the contribution loop against a real database.
@@ -450,5 +451,51 @@ describe.skipIf(!url)('shared knowledge still cannot be destroyed', () => {
     // The runtime write guard refuses both, in or out of a revision context.
     await expect(prisma.confirmation.deleteMany({ where: { fieldId: field.fieldId } })).rejects.toThrow()
     await expect(prisma.challenge.deleteMany({ where: { fieldId: field.fieldId } })).rejects.toThrow()
+  })
+})
+
+describe('a route can start with its stages', () => {
+  const stages: readonly NewStage[] = [
+    { label: 'Prepare papers', category: StepCategory.documents_preparation },
+    {
+      label: 'Take a language test',
+      category: StepCategory.language_testing,
+      typicalDurationDays: 60,
+    },
+    { label: 'Apply', category: StepCategory.admission_university },
+  ]
+  const start = (chosen: readonly NewStage[]) =>
+    createRoute({
+      actor: { id: who.amina },
+      slug: `stages-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      originCountry: 'BD',
+      destinationCountry: 'MY',
+      studyLevel: StudyLevel.masters,
+      title: 'A route with stages',
+      stages: chosen,
+    })
+
+  it('publishes them in order, each joined to the one before, under the contributor', async () => {
+    const { routeId } = await start(stages)
+    const { steps, edges } = await getRouteStructure(routeId)
+    expect(steps).toHaveLength(3)
+    const label = (id: string) => steps.find((step) => step.id === id)?.label
+    expect(edges.map((edge) => `${label(edge.fromStepId)} > ${label(edge.toStepId)}`).sort()).toEqual([
+      'Prepare papers > Take a language test',
+      'Take a language test > Apply',
+    ])
+    expect(steps.find((step) => step.label === 'Take a language test')?.typicalDurationDays).toBe(60)
+    // A length nobody gave stays unknown.
+    expect(steps.find((step) => step.label === 'Apply')?.typicalDurationDays).toBeNull()
+
+    const revisions = await prisma.stepRevision.findMany({ where: { step: { routeId } } })
+    expect(revisions.map((revision) => revision.authorId)).toEqual([who.amina, who.amina, who.amina])
+  })
+
+  it('publishes nothing when one stage cannot be written', async () => {
+    const before = await prisma.route.count({ where: { createdById: who.amina } })
+    const broken = [...stages, { label: 'Broken', category: 'no_such_kind' as StepCategory }]
+    await expect(start(broken)).rejects.toThrow()
+    expect(await prisma.route.count({ where: { createdById: who.amina } })).toBe(before)
   })
 })

@@ -130,6 +130,10 @@ export async function addStepAction(formData: FormData): Promise<void> {
     label: requiredText(formData, 'label', { max: LIMITS.stepLabel, label: 'A step name' }),
     category: requiredEnum(formData, 'category', STEP_CATEGORIES, 'Step category'),
     connectAfterStepId: optionalId(formData, 'afterStepId', 'The step this follows'),
+    typicalDurationDays: optionalWholeNumber(formData, 'typicalDurationDays', {
+      max: MAX_TIMING_DAYS,
+      label: 'The usual length',
+    }),
     // Only meaningful when a predecessor was named. Defaulting to `sequential` here is not a
     // substitution of an unreadable value: the current form has no control for edge kind at
     // all, which is audit F6 and belongs to Phase 12E's graph authoring work.

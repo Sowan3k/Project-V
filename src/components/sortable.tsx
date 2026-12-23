@@ -19,7 +19,7 @@ export function Sortable({ children, className }: { children: ReactNode; classNa
     const listeners = new AbortController()
     const on = { signal: listeners.signal }
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const rows = () => [...list.querySelectorAll<HTMLElement>('[data-sort-row]')]
+    const rows = () => [...list.querySelectorAll<HTMLElement>('[data-sort-row]:not([hidden])')]
 
     /** Moves a row, then lets every row that shifted travel from where it was. */
     const place = (row: HTMLElement, before: Element | null) => {

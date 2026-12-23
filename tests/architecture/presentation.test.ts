@@ -657,6 +657,8 @@ describe('the read path stays server rendered', () => {
    *                     only: without it the ground is one plain colour and every page reads the
    *                     same. A reader can stop it from the footer.
    *
+   *   `form-steps.tsx`  Shows "Add a route" one part at a time. The server renders every part,
+   *                     so without it the form is one page that publishes the same route.
    *   `sortable.tsx`    Rows a reader drags or moves with the arrow keys to compare them. A
    *                     plain list in the server's order without it, and nothing is saved.
    */
@@ -664,6 +666,7 @@ describe('the read path stays server rendered', () => {
     'src/app/[locale]/error.tsx',
     'src/app/global-error.tsx',
     'src/components/field-viewport.tsx',
+    'src/components/form-steps.tsx',
     'src/components/page-ground.tsx',
     'src/components/sortable.tsx',
     'src/components/ui/phosphor-garden.tsx',
@@ -674,8 +677,12 @@ describe('the read path stays server rendered', () => {
     expect(clientFiles.sort()).toEqual(ALLOWED.sort())
   })
 
-  it('keeps the field and the sortable list free of React state', () => {
-    for (const file of ['src/components/field-viewport.tsx', 'src/components/sortable.tsx']) {
+  it('keeps the field, the form steps and the sortable list free of React state', () => {
+    for (const file of [
+      'src/components/field-viewport.tsx',
+      'src/components/form-steps.tsx',
+      'src/components/sortable.tsx',
+    ]) {
       expect(stripComments(read(file)), file).not.toMatch(/useState|useReducer/)
     }
   })

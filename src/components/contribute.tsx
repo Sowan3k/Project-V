@@ -23,6 +23,7 @@ import {
   STEP_CATEGORIES,
 } from '@/domain/enums'
 import type { SourceClass } from '@/domain/enums'
+import type { FirstFact } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
 import type { FieldView, RouteDetail, StepView } from '@/server/routes/read'
 
@@ -257,22 +258,33 @@ export function AddFieldForm({
   step,
   route,
   locale,
+  startOpen = false,
+  startKind = null,
   dictionary: t,
 }: {
   step: StepView
   route: RouteDetail
   locale: string
+  startOpen?: boolean
+  /** The kind somebody picked in the guide. They can still change it. */
+  startKind?: FirstFact | null
   dictionary: Dictionary
 }) {
   return (
-    <Disclosure summary={t.contribute.addField} className={`mt-4 ${DISCLOSURE}`}>
-      <form action={addFieldAction} className={FORM}>
+    <Disclosure summary={t.contribute.addField} open={startOpen} className={`mt-4 ${DISCLOSURE}`}>
+      <form id="add-information" action={addFieldAction} className={`${FORM} scroll-mt-48`}>
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="slug" value={route.slug} />
         <input type="hidden" name="stepId" value={step.id} />
 
         <FormField label={t.contribute.fieldCategory} size="compact">
-          <select name="category" required className={CONTROL} defaultValue="">
+          <select
+            key={startKind}
+            name="category"
+            required
+            className={CONTROL}
+            defaultValue={startKind ?? ''}
+          >
             <ChooseOne dictionary={t} />
             {FIELD_CATEGORIES.map((category) => (
               <option key={category} value={category}>
@@ -282,6 +294,9 @@ export function AddFieldForm({
           </select>
         </FormField>
 
+        {startKind === null ? null : (
+          <p className="text-meta text-ink-900">{t.build.kindHelp[startKind]}</p>
+        )}
         <FormField label={t.contribute.value} hint={t.contribute.valueHint} size="compact">
           <textarea name="valueText" rows={3} required className={CONTROL} />
         </FormField>
@@ -308,7 +323,7 @@ export function AddStepForm({
 }) {
   return (
     <Disclosure summary={t.contribute.addStep} className={`mt-2 ${DISCLOSURE}`}>
-      <form action={addStepAction} className={FORM}>
+      <form id="edit-add" action={addStepAction} className={`${FORM} scroll-mt-32`}>
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="slug" value={route.slug} />
         <input type="hidden" name="routeId" value={route.id} />
@@ -326,6 +341,17 @@ export function AddStepForm({
               </option>
             ))}
           </select>
+        </FormField>
+
+        <FormField label={t.build.days} size="compact">
+          <input
+            type="number"
+            name="typicalDurationDays"
+            min={0}
+            max={3650}
+            step={1}
+            className={CONTROL}
+          />
         </FormField>
 
         <FormField label={t.contribute.afterStep} size="compact">

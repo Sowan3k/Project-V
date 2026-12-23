@@ -7,6 +7,29 @@ Read this first when starting a session, then [Phases.md](Phases.md) and [Test.m
 
 ---
 
+## Session 20: 2026-12-23
+
+By Claude Code
+
+**Goal:** show the flowers clearly on phones, and guide a person who adds a route.
+
+- **Flowers.** Below 1024px a dark layer covered the opening band. Only the words keep a dark
+  ground now.
+- **Adding a route has a guide** (VR-09). It has three parts: journey, stages, name. The
+  contributor ticks common stages, renames and moves them, or adds their own. Nothing is ticked
+  for them. The route and its stages are written in one transaction.
+- **The guide continues on the route** at `?build=1`, for the signed-in person who came from the
+  form or asked for it. It counts stages that have a fact, offers a kind of fact to add, and
+  points at the forms that change the route. Readers never see it.
+- **No modal, no tour, no invented example**, as Phase 12J decided. Without JavaScript the form is
+  one page and publishes the same route.
+- "Requirement" is now labelled "Rule or requirement". The stored value has not changed.
+
+**Open:** the six kinds of stage and eleven kinds of information are fixed lists. A kind called
+"Something else" needs a migration, a colour and an icon, so it is the owner's decision.
+
+---
+
 ## Session 19 — 2026-09-07
 
 By Claude Code

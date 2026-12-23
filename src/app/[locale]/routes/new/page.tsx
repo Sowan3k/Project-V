@@ -1,19 +1,23 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
+import { BuildOutline } from '@/components/build-guide'
+import { FormSteps } from '@/components/form-steps'
 import { PageCanvas } from '@/components/layout'
+import { StagePicker } from '@/components/stage-picker'
 import { buttonClass, FormField, inputClass, LinkButton } from '@/components/ui'
 import { ROUTE_MECHANISMS, STUDY_LEVELS } from '@/domain/enums'
 import { isLocale } from '@/i18n/config'
 import { getDictionary } from '@/i18n/get-dictionary'
+import { LIMITS } from '@/lib/contribution-input'
 import { countryName } from '@/lib/country-name'
 import { currentViewer } from '@/server/auth'
 
-import { createRouteAction } from './actions'
+import { createRouteAction, similarRoutes } from './actions'
 
 /**
- * Add a route. Only the basics are asked here: the route is published at once as experimental,
- * and its stages are added on the route itself.
+ * Add a route: the journey, its stages, then a name. The guide begins here and nowhere else.
+ * With a script the form shows one part at a time; without one it is a single page.
  */
 export const dynamic = 'force-dynamic'
 
@@ -48,6 +52,7 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
       <PageCanvas sheet="narrow" className="py-12">
         <h1 className="text-title font-semibold text-ink-900">{t.contribute.createRoute}</h1>
         <p className="mt-3 text-body text-ink-700">{t.contribute.createRouteSignIn}</p>
+        <BuildOutline steps={t.build.outline} />
         <div className="mt-6">
           <LinkButton href={`/${locale}/signin?next=${encodeURIComponent(`/${locale}/routes/new`)}`}>
             {t.auth.signIn}
@@ -68,67 +73,160 @@ export default async function NewRoutePage({ params }: { params: Promise<{ local
     </>
   )
 
+  const nav = (part: 'first' | 'middle') => (
+    <div className="vx-script mt-8 flex flex-wrap items-center gap-3">
+      <button type="button" data-next className={`vx-press ${buttonClass('primary')}`}>
+        {t.build.next}
+      </button>
+      {part === 'first' ? null : <BackButton label={t.build.back} />}
+    </div>
+  )
+
   return (
     <PageCanvas sheet="narrow" className="py-10">
       <div className="max-w-160">
         <h1 className="text-title font-semibold text-ink-900">{t.contribute.createRoute}</h1>
-        <p className="mt-3 text-body text-ink-700">{t.contribute.createRouteLede}</p>
 
-        <form action={createRouteAction} className="mt-8 grid gap-6 sm:grid-cols-2">
-          <input type="hidden" name="locale" value={locale} />
+        <FormSteps similar={similarRoutes.bind(null, locale)}>
+          <ol aria-label={t.build.progress} className="vx-build-marks mt-5 flex gap-2 text-meta">
+            {t.build.parts.map((part, index) => (
+              <li
+                key={part.mark}
+                data-mark
+                aria-current={index === 0 ? 'step' : undefined}
+                className="flex-1 border-t-4 border-hairline pt-2 text-ink-500"
+              >
+                <span className="tabular-nums">{index + 1}.</span> {part.mark}
+              </li>
+            ))}
+          </ol>
 
-          <FormField label={t.contribute.from}>
-            <select name="originCountry" required defaultValue="BD" className={INPUT}>
-              {countries}
-            </select>
-          </FormField>
-          <FormField label={t.contribute.to}>
-            <select name="destinationCountry" required defaultValue="" className={INPUT}>
-              <option value="" disabled>
-                {t.contribute.chooseCountry}
-              </option>
-              {countries}
-            </select>
-          </FormField>
+          <form action={createRouteAction} className="mt-8 space-y-12">
+            <input type="hidden" name="locale" value={locale} />
 
-          <FormField label={t.search.studyLevel}>
-            <select name="studyLevel" className={INPUT}>
-              {STUDY_LEVELS.map((level) => (
-                <option key={level} value={level}>
-                  {t.studyLevel[level]}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label={t.search.mechanism}>
-            <select name="mechanism" className={INPUT} defaultValue="">
-              <option value="">{t.search.any}</option>
-              {ROUTE_MECHANISMS.map((mechanism) => (
-                <option key={mechanism} value={mechanism}>
-                  {t.routeMechanism[mechanism]}
-                </option>
-              ))}
-            </select>
-          </FormField>
+            <section data-part>
+              <PartHead {...t.build.parts[0]} />
+              <div className="mt-6 grid gap-6 sm:grid-cols-2">
+                <FormField label={t.contribute.from}>
+                  <select name="originCountry" required defaultValue="BD" className={INPUT}>
+                    {countries}
+                  </select>
+                </FormField>
+                <FormField label={t.contribute.to}>
+                  <select
+                    name="destinationCountry"
+                    required
+                    defaultValue=""
+                    data-same={t.build.sameCountry}
+                    className={INPUT}
+                  >
+                    <option value="" disabled>
+                      {t.contribute.chooseCountry}
+                    </option>
+                    {countries}
+                  </select>
+                </FormField>
+                <FormField label={t.search.studyLevel}>
+                  <select name="studyLevel" className={INPUT}>
+                    {STUDY_LEVELS.map((level) => (
+                      <option key={level} value={level}>
+                        {t.studyLevel[level]}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                <FormField label={t.search.mechanism}>
+                  <select name="mechanism" className={INPUT} defaultValue="">
+                    <option value="">{t.search.any}</option>
+                    {ROUTE_MECHANISMS.map((mechanism) => (
+                      <option key={mechanism} value={mechanism}>
+                        {t.routeMechanism[mechanism]}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+              </div>
+              <div
+                data-similar
+                hidden
+                tabIndex={-1}
+                role="status"
+                className="mt-6 rounded-control bg-brand-50 p-4 text-body text-ink-900 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-medium [&_a]:text-brand-700 [&_a]:underline"
+              >
+                <p className="font-semibold">{t.build.similarTitle}</p>
+                <p className="mt-1 text-ink-700">{t.build.similarNote}</p>
+                <ul className="mt-1" />
+              </div>
+              {nav('first')}
+            </section>
 
-          <FormField label={t.contribute.routeTitle} className="sm:col-span-2">
-            <input type="text" name="title" required maxLength={120} className={INPUT} />
-          </FormField>
-          <FormField label={optional(t.search.intake)} className="sm:col-span-2">
-            <input type="text" name="routeIntake" className={INPUT} placeholder={t.contribute.intakeExample} />
-          </FormField>
-          <FormField label={optional(t.contribute.routeSummary)} className="sm:col-span-2">
-            <textarea name="summary" rows={3} className={INPUT} />
-          </FormField>
+            <section data-part data-off="">
+              <PartHead {...t.build.parts[1]} />
+              <StagePicker dictionary={t} />
+              {nav('middle')}
+            </section>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2">
-            <button type="submit" className={`vx-press ${buttonClass('primary')}`}>
-              {t.contribute.publish}
-            </button>
-            <p className="text-meta text-ink-500">{t.contribute.createRouteNext}</p>
-          </div>
-        </form>
+            <section data-part data-off="">
+              <PartHead {...t.build.parts[2]} />
+              <div className="mt-6 grid gap-6">
+                <FormField label={t.contribute.routeTitle}>
+                  <input
+                    type="text"
+                    name="title"
+                    required
+                    maxLength={120}
+                    data-pattern={t.build.titlePattern}
+                    className={INPUT}
+                  />
+                </FormField>
+                <FormField label={optional(t.search.intake)}>
+                  <input
+                    type="text"
+                    name="routeIntake"
+                    maxLength={LIMITS.intake}
+                    className={INPUT}
+                    placeholder={t.contribute.intakeExample}
+                  />
+                </FormField>
+                <FormField label={optional(t.contribute.routeSummary)}>
+                  <textarea name="summary" rows={3} maxLength={LIMITS.summary} className={INPUT} />
+                </FormField>
+              </div>
+              <div className="vx-script mt-6 text-body text-ink-700">
+                <h3 className="font-semibold text-ink-900">{t.build.reviewTitle}</h3>
+                <ol data-review className="mt-1 list-decimal space-y-1 pl-6" />
+                <p data-review-none>{t.build.reviewNone}</p>
+              </div>
+              <p className="mt-6 text-meta text-ink-500">{t.contribute.createRouteLede}</p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <button type="submit" className={`vx-press ${buttonClass('primary')}`}>
+                  {t.contribute.publish}
+                </button>
+                <BackButton label={t.build.back} />
+              </div>
+            </section>
+          </form>
+        </FormSteps>
       </div>
     </PageCanvas>
+  )
+}
+
+function PartHead({ title, note }: { title: string; note: string }) {
+  return (
+    <>
+      <h2 data-part-title tabIndex={-1} className="text-section font-semibold text-ink-900 outline-none">
+        {title}
+      </h2>
+      <p className="mt-1 max-w-prose text-body text-ink-700">{note}</p>
+    </>
+  )
+}
+
+function BackButton({ label }: { label: string }) {
+  return (
+    <button type="button" data-back className={`vx-script ${buttonClass('secondary')}`}>
+      {label}
+    </button>
   )
 }
