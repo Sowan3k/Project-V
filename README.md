@@ -47,68 +47,62 @@ for. The production database holds zero routes and always has; see *Where the pr
 
 ### The landing page
 
-Nothing here needs an account. Search, routes, steps, sources and safety signals are all readable
-signed out; signing in only unlocks contributing and private tracking.
+Pick a country and a level, or open a route from the chart. Every band sits on one scale of
+months, so the long wait in the Germany route is visible before anything is opened.
 
-![The Vindeshi Express landing page. A Bengali wordmark above the headline "Understand the road before you fly", a "Find my route" button, badges reading Free to use, Community maintained, No document upload and No account needed to read, and a panel illustrating the six kinds of stage a route is made of](docs/screenshots/landing.png)
+Nothing here needs an account. Search, routes, steps, sources and safety signals are all readable
+signed out. Signing in only unlocks contributing and private tracking.
+
+![The Vindeshi Express landing page. A Bengali headline, one line that reads "Every step to study abroad from Bangladesh, and how long it takes", and a search with a country and a level. Below, a chart titled "How long each route takes" lists Austria, Germany, Japan, Malaysia and the United Kingdom with their flags. Each has a coloured band on a scale of months. Four are 9 to 11 months long and Germany is 36](docs/screenshots/landing.png)
+
+### Ribbons
+
+A ribbon is a whole route in one band: the same stages in the same order as its road, small enough
+to compare several at once. A wider block takes longer. Colour and icon both name the kind of
+stage, so nothing depends on colour alone.
+
+![The Routes page, showing five routes on one scale of months. A key names seven kinds of stage: Documents, Tests, Admission, Funding, Visa, Departure and Other. Each row has a flag, a country, a length, a count of steps, the words "Experimental" and "Read with care", and an estimated fly window. Under the Germany band a note reads "Longest: Wait for appointment eligibility, about 27 months"](docs/screenshots/ribbon.png)
 
 ### The road
 
-A route is a graph, not a list, so it draws as one. Germany runs eighteen stages, wraps across
-five rows, marks the stages that genuinely happen in parallel, and forks three ways where a
-student chooses between applying direct, through uni-assist, or via a VPD. Stage 14 is a
-twenty-seven-month wait for a consular appointment. That is the kind of fact that decides whether
-a route is viable at all, and exactly what is hard to find written down.
+A route is a graph, not a list, so it draws as one. This is a part of the Germany route, where it
+forks three ways: apply directly, apply through uni-assist, or get a VPD first. The three meet
+again at university admission. Drag the field to follow the road, or zoom out to see all of it.
 
-To the right is the route's standing, stated plainly: experimental, nobody has confirmed anything,
-no named contributors, and a note that an absence of warnings is not evidence of anything.
+To the right is the route's standing, stated plainly: experimental, no second contributor has
+checked it, and nothing here has been checked by an authority.
 
-![A route page titled "Study a Master's in Germany from Bangladesh". A header strip reads 18 steps, expected fly window September 2029 to July 2030, 0 contributors, 0 following privately. Tabs for Route, My journey, Changes and History. Below, a road of eighteen numbered coloured stages wrapping across five rows, with sections marked "Parallel work" and three branches marked "Choose one pathway". Beside it a panel headed "Read this route with care" lists three cautions, and a step index lists all eighteen stages with their categories and durations](docs/screenshots/route-road.png)
-
-### A ribbon
-
-The ribbon is not a card and not a thumbnail. It is the same route, compressed: the same eighteen
-stages in the same order, with the same branches, small enough to compare several at once. Count
-the chevrons against the road above and they match, because both come from one layout pass over
-the same graph.
-
-![A search result for "Study a Master's in Germany from Bangladesh", marked Experimental with a "Read with care (2)" warning and an expected fly window of roughly September 2029 to July 2030, described as an estimate rather than a guarantee. Beneath it a ribbon: one continuous band of interlocking coloured chevrons, each carrying a category icon, with stages branching above and below the band where work happens in parallel or a pathway is chosen](docs/screenshots/ribbon.png)
+![The route page for Bangladesh to Germany, with 18 stages and about 36 months. The road runs from stage 5, "Check which application channel your university uses", and splits under the label "Choose one" into stages 6, 7 and 8. They join again at stage 9, "University admission". A panel headed "About this route" shows who the route is for, a button to open stage 1, and a section headed "Before you rely on this route"](docs/screenshots/route-road.png)
 
 ### A field, and where it came from
 
-This is the part most of the design effort went into, and this one step shows why. Opening *Wait
-for appointment eligibility* keeps the whole road on screen and unfolds the step underneath it.
+Opening a stage keeps the road on screen and shows what is known about that stage beside it. Stage
+14 is a twenty-seven-month wait for a consular appointment. That kind of fact decides whether a
+route is possible at all, and it is hard to find written down.
 
-Inside, the information is grouped by **who is making the claim**, and the grouping is the point:
-an official rule and somebody's experience can never merge into one field or overwrite each other.
-The Embassy's own warning that the queue exceeds 27 months sits under *From official and
-institutional sources*, with its source and the date it was checked. The report that applicants
-are confused about the transition sits under *From the community*, marked as not corroborated by
-anyone else. Both are useful. They are not the same kind of thing, and the page never lets them
-look like one.
+Inside, the information is grouped by **who is making the claim**. An official rule and somebody's
+experience can never merge into one field or overwrite each other. Each one says what kind of
+source it has and whether anyone has confirmed it.
 
-![A route page with the step "Wait for appointment eligibility" opened beneath the road. Under a heading "From official and institutional sources" are two entries: a duration warning that the queue currently exceeds 27 months, and a dependency warning from the German Embassy Dhaka, each carrying its source, an applicability chip and a checked date. Under a separate heading "From the community" is a community experience about applicant confusion, marked "Community submission, not corroborated by anyone else"](docs/screenshots/step-fields.png)
+![Stage 14, "Wait for appointment eligibility", open beside its road. The road shows a long red stretch marked "about 27 months". The panel links to the stages before and after it. Under "From official and institutional sources" it warns that the queue is separate from visa processing and is more than 27 months, says it applies to applicants from Bangladesh, and is marked "Official source" and "Not yet confirmed by anyone"](docs/screenshots/step-fields.png)
 
-### How much of the record exists
+### Adding a route
 
-A community-maintained record should say how much community there is. Counted exactly from the
-routes themselves and never rounded up. It decides nothing: no count here feeds ranking,
-standing, or how much to trust a route.
+A guide starts when somebody presses *Add a route*, and only then. It has three parts: the journey,
+the stages and the name.
 
-Note what it is honest about. These five routes were loaded by a script rather than written by
-people, so *people have contributed* reads **0** while *corrections recorded* reads 180. That is
-the truth, and a number that flattered the platform here would tell you how to read every other
-number on the site.
+Programmes differ, so each stage says who needs it. An MOI letter can be another way to do IELTS. A
+GRE can be for some programmes only. Anyone can rename a stage, move it, or add one that is not on
+the list, and the road draws the branches from those answers. Nothing is ticked in advance.
 
-![A panel headed "Where this record stands", with the note that everything is counted exactly and none of it decides how a route ranks. Five figures follow: 5 routes, 5 destinations, 0 people have contributed, 180 corrections recorded, 0 changes announced. Below, a line reading "Last correction 2026-09-07"](docs/screenshots/activity.png)
+![The second part of the guide, headed "What are its stages?". Four stages are ticked. "Choose programmes" and "Take IELTS or a similar test" say "Everyone does this". "Get a medium of instruction (MOI) letter" says "Another way to do the stage above". "Take GRE or GMAT" says "Only some programmes need this"](docs/screenshots/add-route.png)
 
 ### On a phone
 
-Most students arrive on a phone browser, so the phone gets its own information architecture
-rather than a squeezed copy of the desktop one: bottom tab navigation, and a road recomposed into
-two columns instead of five.
+Most students arrive on a phone browser, so the phone gets its own layout rather than a squeezed
+copy of the desktop one: tabs at the bottom, and a road that runs down the screen.
 
-<img src="docs/screenshots/phone-route.png" alt="The same Germany route on a 390 pixel phone: a bottom tab bar with Explore, My Journey and Sign in; the route title, its standing, and its Route, My journey, Changes and History tabs; and the eighteen-stage road recomposed into two columns instead of five" width="360">
+<img src="docs/screenshots/phone-route.png" alt="The same Germany route on a phone. The title, its length, its estimated fly window and its standing come first, then the ribbon, then a road running down the screen with numbered stages and a card for each. Tabs at the bottom read Explore, My journey, Updates and Sign in" width="360">
 
 ---
 
