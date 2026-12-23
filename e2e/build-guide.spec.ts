@@ -72,14 +72,14 @@ test.describe('the guide for adding a route', () => {
     await row(page, 'test').locator('summary').click()
     await page.locator('input[name="label-test"]').fill('Take IELTS')
 
-    // Their own stage, moved up to just after the first.
+    // Their own stage starts after the last one they ticked. One press moves it up.
     await page.getByRole('button', { name: 'Add your own stage' }).click()
     await page.locator('input[name="label-own-1"]').fill('Open a bank account')
     await next(page).click()
     await expect(stagesTitle, 'a stage without a kind is not accepted').toBeVisible()
     await page.locator('select[name="category-own-1"]').selectOption(StepCategory.funding_scholarship)
     await row(page, 'own-1').locator('[data-sort-handle]').focus()
-    for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowUp')
     await next(page).click()
 
     const wanted = ['Prepare academic papers', 'Open a bank account', 'Take IELTS']
@@ -107,8 +107,8 @@ test.describe('the guide for adding a route', () => {
 
     // It says what can be changed, and each line opens the form that changes it.
     for (const [name, field] of [
-      ['Add a stage, with any name', '#edit-add input[name="label"]'],
-      ['Make a stage optional, or add another way', '#edit-connect select[name="fromStepId"]'],
+      ['Add a stage, another way, or one only some need', '#edit-add input[name="label"]'],
+      ['Change how two stages are joined', '#edit-connect select[name="fromStepId"]'],
       ['Rename the route', '#edit-name input[name="title"]'],
     ] as const) {
       await expect(page.locator(field)).toBeHidden()
@@ -131,6 +131,57 @@ test.describe('the guide for adding a route', () => {
     await form.getByRole('button', { name: 'Add this information' }).click()
     await expect(guide.getByText('1 of 3 stages have a fact')).toBeVisible()
     await expect(guide.getByRole('link', { name: 'Next: Open a bank account' })).toBeVisible()
+    await context.close()
+  })
+
+  test('one route holds IELTS or MOI, a GRE for some, and anything else', async ({ browser }) => {
+    test.slow()
+    const context = await signedIn(browser)
+    const page = await context.newPage()
+    await page.goto('/en/routes/new')
+    await page.locator('select[name="destinationCountry"]').selectOption('IE')
+    const stagesTitle = page.getByRole('heading', { name: 'What are its stages?' })
+    await expect(async () => {
+      await next(page).click({ timeout: 2_000 })
+      await expect(stagesTitle).toBeVisible({ timeout: 2_000 })
+    }).toPass()
+
+    const fit = (id: string) => page.locator(`select[name="fit-${id}"]`)
+    await expect(fit('test')).toBeHidden()
+    for (const id of ['test', 'moi', 'admission-test', 'apply'])
+      await row(page, id).locator('[data-tick]').check()
+    await fit('moi').selectOption('instead')
+    await fit('admission-test').selectOption('some')
+
+    // A choice needs a stage to part from. The form says so before anything is sent.
+    await next(page).click()
+    await expect(stagesTitle).toBeVisible()
+    expect(await fit('moi').evaluate((box: HTMLSelectElement) => box.validationMessage)).toMatch(
+      /^Start with one stage/,
+    )
+    await row(page, 'papers').locator('[data-tick]').check()
+    await next(page).click()
+    await expect(page.locator('[data-review] li')).toHaveCount(5)
+    await expect(page.locator('[data-review] li').nth(2)).toContainText('Another way to do the stage above')
+    await page.locator('input[name="title"]').fill(`Ireland ${randomUUID().slice(0, 6)}`)
+    await page.getByRole('button', { name: 'Add route' }).click()
+    await page.waitForURL(/build=1/)
+
+    const road = page.locator('svg[data-route-visual="road"]:visible')
+    await expect(road.getByText('Choose one').first()).toBeVisible()
+    await expect(road.getByText('Only if it applies to you').first()).toBeVisible()
+
+    // The same choices are there on a route that already exists, with a kind for anything.
+    await page.locator('[data-build-guide]').getByRole('link', { name: /^Add a stage/ }).click()
+    const add = page.locator('#edit-add')
+    await add.locator('input[name="label"]').fill('Take a test nobody listed')
+    await add.locator('select[name="category"]').selectOption(StepCategory.other_stage)
+    const other = add.locator('option[value^="instead:"]').filter({ hasText: 'MOI' })
+    await add.locator('select[name="place"]').selectOption((await other.getAttribute('value')) ?? '')
+    await add.getByRole('button', { name: 'Add this step' }).click()
+    await expect(
+      page.getByRole('link', { name: /open this step.*take a test nobody listed/i }),
+    ).toBeVisible()
     await context.close()
   })
 

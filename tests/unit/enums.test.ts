@@ -26,8 +26,9 @@ import {
  * quietly drops or renames a value fails here rather than in production data.
  */
 describe('domain vocabulary matches the requirements baseline', () => {
-  it('has 11 field categories (FR-51, REQUIREMENTS.md §39.1)', () => {
-    expect(FIELD_CATEGORIES).toHaveLength(11)
+  it('has the 11 field categories of FR-51 (REQUIREMENTS.md §39.1) and one for anything else', () => {
+    expect(FIELD_CATEGORIES).toHaveLength(12)
+    expect(FIELD_CATEGORIES.at(-1)).toBe('other_information')
   })
 
   it('has 5 source classes (REQUIREMENTS.md §21)', () => {
@@ -68,8 +69,9 @@ describe('domain vocabulary matches the requirements baseline', () => {
     expect(STEP_EDGE_KINDS).toEqual(['sequential', 'optional_branch', 'alternative', 'rejoin'])
   })
 
-  it('has 6 step categories, distinct from the field categories (CLAUDE.md §8.5)', () => {
-    expect(STEP_CATEGORIES).toHaveLength(6)
+  it('has 6 step categories and one for anything else, distinct from the field categories (CLAUDE.md §8.5)', () => {
+    expect(STEP_CATEGORIES).toHaveLength(7)
+    expect(STEP_CATEGORIES.at(-1)).toBe('other_stage')
     // A step is a stage; a field is information inside it. The vocabularies must not blur.
     const overlap = STEP_CATEGORIES.filter((c) => (FIELD_CATEGORIES as readonly string[]).includes(c))
     expect(overlap).toEqual([])

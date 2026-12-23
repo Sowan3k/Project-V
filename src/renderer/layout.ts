@@ -291,6 +291,53 @@ function structure(graph: RouteGraph): Structure {
   return { groups, order, edges, track, edgeTrack, relationship, arm }
 }
 
+const JUNCTION = 'junction:'
+const isJunction = (step: GraphStep): boolean => step.id.startsWith(JUNCTION)
+
+/**
+ * Where every one of several stages leads to the same several stages, the road would need one
+ * length for each pair: three tests and two later choices make six, crossing each other. They
+ * share one meeting point instead, a junction with no station and no card.
+ *
+ * Only where the whole route passes through that point, which is when the stages fill their
+ * rank. Every later rank then moves by one together, so the order of the stages cannot change.
+ */
+function withJunctions({ groups, order, edges }: Structure): RouteGraph {
+  const steps: GraphStep[] = [...order]
+  let roads: readonly GraphEdge[] = edges
+  groups.forEach((group, rank) => {
+    const from = group.map((step) => edges.filter((edge) => edge.fromStepId === step.id))
+    const targets = [...new Set(from[0]?.map((edge) => edge.toStepId))]
+    if (group.length < 2 || targets.length < 2) return
+    if (!from.every((out) => out.length === targets.length && targets.every((id) => out.some((e) => e.toStepId === id)))) return
+    const kindTo = (id: string): StepEdgeKind | null => {
+      const kinds = new Set(from.flat().flatMap((edge) => (edge.toStepId === id ? [edge.kind] : [])))
+      if (kinds.size === 1) return [...kinds][0] ?? null
+      // A road onward is plain however each stage reaches it. Anything else is not one road.
+      return kinds.has(StepEdgeKind.alternative) || kinds.has(StepEdgeKind.optional_branch) ? null : StepEdgeKind.rejoin
+    }
+    const onward = targets.map((id) => ({ id, kind: kindTo(id) }))
+    if (onward.some(({ kind }) => kind === null)) return
+
+    const id = `${JUNCTION}${rank}`
+    const replaced = new Set(from.flat().map((edge) => edge.id))
+    const link = (fromStepId: string, toStepId: string, kind: StepEdgeKind): GraphEdge => ({
+      id: `${id}:${fromStepId}:${toStepId}`,
+      fromStepId,
+      toStepId,
+      kind,
+      archived: false,
+    })
+    steps.push({ ...group[0]!, id, label: '', typicalDurationDays: null, earliestStartOffsetDays: null })
+    roads = [
+      ...roads.filter((edge) => !replaced.has(edge.id)),
+      ...group.map((step) => link(step.id, id, StepEdgeKind.rejoin)),
+      ...onward.map((next) => link(id, next.id, next.kind ?? StepEdgeKind.rejoin)),
+    ]
+  })
+  return { steps, edges: roads }
+}
+
 /** Breaks a name at words only. It is never cut short: the road makes room for it. */
 export function labelLines(value: string, max: number): readonly string[] {
   const lines: string[] = []
@@ -308,7 +355,7 @@ export function layout(graph: RouteGraph, density: Density, scaleDays?: number):
     const size = Math.max(1, density.padding * 2)
     return { nodes: [], edges: [], width: density.width ?? size, height: Math.max(size, density.band), order: [] }
   }
-  return density.showLabels ? road(shape, density) : ribbon(graph, shape, density, scaleDays)
+  return density.showLabels ? road(structure(withJunctions(shape)), density) : ribbon(graph, shape, density, scaleDays)
 }
 
 /* ── The ribbon ──────────────────────────────────────────────────────────────────────────── */
@@ -412,6 +459,7 @@ const TURN = 22
 function road(shape: Structure, density: Density): Layout {
   const across = density.flow === 'across'
   const { padding, bend } = density
+  const stages = shape.order.filter((step) => !isJunction(step))
   /** Where the rank after each stage starts, when the road runs across. */
   const after = new Map<string, number>()
   const months = (step: GraphStep) => (step.typicalDurationDays ?? 0) / DAYS_PER_MONTH
@@ -441,6 +489,14 @@ function road(shape: Structure, density: Density): Layout {
 
   if (across) {
     for (const group of shape.groups) {
+      if (group.some(isJunction)) {
+        for (const step of group) {
+          main.set(step.id, length)
+          after.set(step.id, length + bend)
+        }
+        length += bend
+        continue
+      }
       for (const step of group) stretch.set(step.id, density.stretch + months(step) * density.perMonth)
       const longest = Math.max(...group.map((step) => stretch.get(step.id) ?? 0))
       const chars = Math.floor((CARD.width - CARD.pad * 2) / (LABEL.size * LABEL.char))
@@ -454,7 +510,7 @@ function road(shape: Structure, density: Density): Layout {
     let at = padding + CAPTION
     for (let t = 0; t < trackCount; t += 1) {
       cross.push(at)
-      const here = shape.order.filter((step) => shape.track.get(step.id) === t)
+      const here = stages.filter((step) => shape.track.get(step.id) === t)
       const block = Math.max(0, ...here.map((step) => CARD.drop + cardOf(step) + extra))
       const caption = shape.order.some((s) => shape.track.get(s.id) === t + 1 && captioned.has(s.id))
       at += Math.max(48, block + 30) + (caption ? CAPTION - 8 : 0)
@@ -469,6 +525,11 @@ function road(shape: Structure, density: Density): Layout {
     cardAt = padding + (trackCount - 1) * step + 20
     const chars = Math.floor((width - cardAt - 4 - CARD.pad * 2) / (LABEL.size * LABEL.char))
     for (const group of shape.groups) {
+      if (group.some(isJunction)) {
+        for (const step of group) main.set(step.id, length)
+        length += bend
+        continue
+      }
       for (const node of group) {
         if (captioned.has(node.id)) length += CAPTION
         lines.set(node.id, labelLines(node.label, chars))
@@ -497,7 +558,7 @@ function road(shape: Structure, density: Density): Layout {
     ].join(' ')
   }
 
-  const nodes = shape.groups.flatMap((group, rank) =>
+  const nodes = shape.groups.filter((group) => !group.some(isJunction)).flatMap((group, rank) =>
     group.map((step): PlacedNode => {
       const m = main.get(step.id) ?? 0
       const c = crossOf(shape.track.get(step.id) ?? 0)
@@ -518,7 +579,7 @@ function road(shape: Structure, density: Density): Layout {
         y: box.top + box.height / 2,
         width: box.width,
         height: box.height,
-        ordinal: shape.order.indexOf(step) + 1,
+        ordinal: stages.indexOf(step) + 1,
         relationship: shape.relationship.get(step.id),
         captioned: captioned.has(step.id),
         station: across ? { x: m, y: c } : { x: c, y: m },
@@ -599,6 +660,6 @@ function road(shape: Structure, density: Density): Layout {
     edges,
     width: Math.ceil(across ? length : width),
     height: Math.ceil(across ? width : length),
-    order: shape.order.map((s) => s.id),
+    order: stages.map((s) => s.id),
   }
 }

@@ -59,17 +59,22 @@ export function FormSteps({
     /** The last part repeats the choices, and proposes a name the contributor can replace. */
     const review = () => {
       const list = box.querySelector('[data-review]')
-      const names = chosen()
-        .map((row) => row.querySelector<HTMLInputElement>('[data-name]')?.value.trim() ?? '')
-        .filter((name) => name !== '')
+      const stages = chosen()
       list?.replaceChildren(
-        ...names.map((name) => {
+        ...stages.map((row) => {
           const item = document.createElement('li')
-          item.textContent = name
+          item.textContent = row.querySelector<HTMLInputElement>('[data-name]')?.value.trim() ?? ''
+          const fit = row.querySelector<HTMLSelectElement>('[data-fit]')
+          if (fit && fit.value !== 'everyone') {
+            const note = document.createElement('span')
+            note.className = 'block text-meta text-ink-500'
+            note.textContent = fit.selectedOptions[0]?.text ?? ''
+            item.append(note)
+          }
           return item
         }),
       )
-      box.querySelector('[data-review-none]')?.toggleAttribute('hidden', names.length > 0)
+      box.querySelector('[data-review-none]')?.toggleAttribute('hidden', stages.length > 0)
 
       const title = control('title')
       const words = (name: string) => {
@@ -98,6 +103,12 @@ export function FormSteps({
         const ticked = row.querySelector<HTMLInputElement>('[data-tick]')?.checked ?? false
         for (const needed of row.querySelectorAll<HTMLInputElement>('[data-needed]')) needed.required = ticked
       }
+      // A choice parts from a stage, so the first one ticked has to be for everyone.
+      const fits = [...(part?.querySelectorAll<HTMLSelectElement>('[data-fit]') ?? [])]
+      for (const fit of fits) fit.setCustomValidity('')
+      const [first, second] = chosen().map((row) => row.querySelector<HTMLSelectElement>('[data-fit]'))
+      if (first && first.value !== 'everyone') first.setCustomValidity(first.dataset.first ?? '')
+      else if (second?.value === 'instead') second.setCustomValidity(second.dataset.first ?? '')
       const bad = part?.querySelector<HTMLInputElement>('input:invalid, select:invalid, textarea:invalid')
       if (!bad) return true
       const fold = bad.closest('details')
@@ -155,8 +166,11 @@ export function FormSteps({
           const spare = all('[data-stage][hidden]')
           const row = spare[0]
           if (!row) return
+          // After the last stage they chose, or at the top while nothing is chosen.
+          const last = chosen().at(-1)
+          if (last) last.after(row)
+          else row.parentElement?.prepend(row)
           row.hidden = false
-          all('[data-stage]:not([hidden])').filter((shown) => shown !== row).at(-1)?.after(row)
           const tick = row.querySelector<HTMLInputElement>('[data-tick]')
           if (tick) tick.checked = true
           const fold = row.querySelector('details')

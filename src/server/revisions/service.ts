@@ -12,6 +12,7 @@ import type {
   StudyLevel as StudyLevelT,
 } from '@/domain/enums'
 import { StepCategory, StepEdgeKind } from '@/domain/enums'
+import { joinStages, opensWithChoice, type StageFit } from '@/domain/graph/compose'
 import { assertNoGraphCorruption } from '@/domain/graph/validate'
 import { prisma } from '@/server/db/client'
 import { runInRevisionWrite } from '@/server/write-guard'
@@ -274,6 +275,60 @@ async function routeIdOfEdge(tx: Tx, edgeId: string): Promise<string> {
 
 // ── Route ────────────────────────────────────────────────────────────────────
 
+/** One connection and its first revision. The caller checks the graph afterwards. */
+async function connect(
+  tx: Tx,
+  change: Change,
+  routeId: string,
+  fromStepId: string,
+  toStepId: string,
+  kind: StepEdgeKindT,
+): Promise<string> {
+  const edge = await tx.stepEdge.create({ data: { routeId, fromStepId, toStepId } })
+  const revision = await tx.stepEdgeRevision.create({
+    data: { stepEdgeId: edge.id, kind, ...attribution(change) },
+  })
+  await tx.stepEdge.update({ where: { id: edge.id }, data: { currentRevisionId: revision.id } })
+  return edge.id
+}
+
+/**
+ * The connections of one step that a reader can follow today. Locked before they are read, so
+ * nobody can revise one between the reading and a revision that builds on it.
+ */
+async function liveEdgesOf(tx: Tx, stepId: string) {
+  await tx.$queryRaw`
+    SELECT id FROM "step_edges"
+    WHERE "fromStepId" = ${stepId} OR "toStepId" = ${stepId}
+    ORDER BY id FOR UPDATE`
+  const edges = await tx.stepEdge.findMany({
+    where: {
+      archivedAt: null,
+      OR: [{ fromStepId: stepId }, { toStepId: stepId }],
+      fromStep: { archivedAt: null },
+      toStep: { archivedAt: null },
+    },
+    select: {
+      id: true,
+      fromStepId: true,
+      toStepId: true,
+      currentRevisionId: true,
+      currentRevision: { select: { kind: true } },
+    },
+  })
+  const live = edges.map((edge) => ({
+    id: edge.id,
+    fromStepId: edge.fromStepId,
+    toStepId: edge.toStepId,
+    revisionId: edge.currentRevisionId,
+    kind: edge.currentRevision?.kind ?? StepEdgeKind.sequential,
+  }))
+  return {
+    into: live.filter((edge) => edge.toStepId === stepId),
+    out: live.filter((edge) => edge.fromStepId === stepId),
+  }
+}
+
 export interface CreateRouteInput extends Change {
   readonly slug: string
   readonly originCountry: string
@@ -283,7 +338,7 @@ export interface CreateRouteInput extends Change {
   readonly mechanism?: RouteMechanismT | null
   readonly title: string
   readonly summary?: string | null
-  /** Stages in order, each joined to the one before. Published with the route or not at all. */
+  /** Stages in order, joined as each one's `fit` says. Published with the route or not at all. */
   readonly stages?: readonly NewStage[]
 }
 
@@ -291,6 +346,8 @@ export interface NewStage {
   readonly label: string
   readonly category: StepCategoryT
   readonly typicalDurationDays?: number | null
+  /** How it sits beside the stages before it. Everyone does it unless this says otherwise. */
+  readonly fit?: StageFit
 }
 
 /**
@@ -326,9 +383,14 @@ export async function createRoute(input: CreateRouteInput): Promise<{ routeId: s
 
     await tx.route.update({ where: { id: route.id }, data: { currentRevisionId: revision.id } })
 
-    let previousId: string | null = null
-    for (const stage of input.stages ?? []) {
-      const step: { id: string } = await tx.step.create({ data: { routeId: route.id } })
+    const stages = input.stages ?? []
+    const fits = stages.map((stage) => stage.fit ?? 'everyone')
+    if (opensWithChoice(fits)) {
+      throw new GraphInputError('A route has to start with one stage that everyone does.')
+    }
+    const stepIds: string[] = []
+    for (const stage of stages) {
+      const step = await tx.step.create({ data: { routeId: route.id } })
       const stepRevision = await tx.stepRevision.create({
         data: {
           stepId: step.id,
@@ -339,19 +401,10 @@ export async function createRoute(input: CreateRouteInput): Promise<{ routeId: s
         },
       })
       await tx.step.update({ where: { id: step.id }, data: { currentRevisionId: stepRevision.id } })
-      if (previousId !== null) {
-        const edge = await tx.stepEdge.create({
-          data: { routeId: route.id, fromStepId: previousId, toStepId: step.id },
-        })
-        const edgeRevision = await tx.stepEdgeRevision.create({
-          data: { stepEdgeId: edge.id, kind: StepEdgeKind.sequential, ...attribution(input) },
-        })
-        await tx.stepEdge.update({
-          where: { id: edge.id },
-          data: { currentRevisionId: edgeRevision.id },
-        })
-      }
-      previousId = step.id
+      stepIds.push(step.id)
+    }
+    for (const join of joinStages(fits)) {
+      await connect(tx, input, route.id, stepIds[join.from]!, stepIds[join.to]!, join.kind)
     }
     return { routeId: route.id, revisionId: revision.id }
   })
@@ -443,6 +496,12 @@ export interface AddStepWithConnectionInput extends AddStepInput {
   /** Null or absent adds an unconnected step, which is a legitimate intermediate state. */
   readonly connectAfterStepId?: string | null
   readonly edgeKind?: StepEdgeKindT
+  /**
+   * `some` puts the step beside the road after the named one. `instead` makes it another way of
+   * doing the named one. Both only add connections, except that a plain connection into a stage
+   * that now has another way becomes one of a choice.
+   */
+  readonly fit?: StageFit
 }
 
 export async function addStepWithConnection(
@@ -489,23 +548,53 @@ export async function addStepWithConnection(
       return { stepId: step.id, revisionId: revision.id, edgeId: null }
     }
 
-    const edge = await tx.stepEdge.create({
-      data: { routeId: input.routeId, fromStepId: predecessorId, toStepId: step.id },
-    })
-    const edgeRevision = await tx.stepEdgeRevision.create({
-      data: {
-        stepEdgeId: edge.id,
-        kind: input.edgeKind ?? StepEdgeKind.sequential,
-        ...attribution(input),
-      },
-    })
-    await tx.stepEdge.update({
-      where: { id: edge.id },
-      data: { currentRevisionId: edgeRevision.id },
-    })
+    const link = (from: string, to: string, kind: StepEdgeKindT) =>
+      connect(tx, input, input.routeId, from, to, kind)
+    const fit = input.fit ?? 'everyone'
+    let edgeId: string | null = null
+    if (fit === 'everyone') {
+      edgeId = await link(predecessorId, step.id, input.edgeKind ?? StepEdgeKind.sequential)
+    } else {
+      const beside = await liveEdgesOf(tx, predecessorId)
+      if (fit === 'some') {
+        edgeId = await link(predecessorId, step.id, StepEdgeKind.optional_branch)
+      } else {
+        if (beside.into.length === 0) {
+          throw new GraphInputError('The first stage of a route cannot have another way beside it.')
+        }
+        for (const edge of beside.into) {
+          const optional = edge.kind === StepEdgeKind.optional_branch
+          const kind = optional ? StepEdgeKind.optional_branch : StepEdgeKind.alternative
+          if (edge.kind !== kind) {
+            const changed = await tx.stepEdgeRevision.create({
+              data: {
+                stepEdgeId: edge.id,
+                kind,
+                previousRevisionId: edge.revisionId,
+                ...attribution(input),
+              },
+            })
+            await tx.stepEdge.update({
+              where: { id: edge.id },
+              data: { currentRevisionId: changed.id },
+            })
+          }
+          edgeId = await link(edge.fromStepId, step.id, kind)
+        }
+      }
+      // Meet the road again wherever the named step does.
+      for (const edge of beside.out) {
+        if (edge.kind === StepEdgeKind.optional_branch) {
+          if (fit === 'instead') await link(step.id, edge.toStepId, edge.kind)
+          continue
+        }
+        const choice = edge.kind === StepEdgeKind.alternative
+        await link(step.id, edge.toStepId, choice ? edge.kind : StepEdgeKind.rejoin)
+      }
+    }
 
     await assertGraphStillSound(tx, input.routeId)
-    return { stepId: step.id, revisionId: revision.id, edgeId: edge.id }
+    return { stepId: step.id, revisionId: revision.id, edgeId }
   })
 }
 

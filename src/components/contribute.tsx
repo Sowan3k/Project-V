@@ -23,6 +23,8 @@ import {
   STEP_CATEGORIES,
 } from '@/domain/enums'
 import type { SourceClass } from '@/domain/enums'
+import type { StageFit } from '@/domain/graph/compose'
+import { activeGraph } from '@/domain/graph/validate'
 import type { FirstFact } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
 import type { FieldView, RouteDetail, StepView } from '@/server/routes/read'
@@ -321,6 +323,14 @@ export function AddStepForm({
   locale: string
   dictionary: Dictionary
 }) {
+  const steps = numberedSteps(route.graph)
+  const followed = new Set(activeGraph(route.graph).edges.map((edge) => edge.toStepId))
+  const places: readonly { fit: StageFit; label: string; steps: typeof steps }[] = [
+    { fit: 'everyone', label: t.contribute.placeAfter, steps },
+    { fit: 'some', label: t.contribute.placeSome, steps },
+    // Another way parts from the stage before, so the first stage cannot have one.
+    { fit: 'instead', label: t.contribute.placeInstead, steps: steps.filter((s) => followed.has(s.id)) },
+  ]
   return (
     <Disclosure summary={t.contribute.addStep} className={`mt-2 ${DISCLOSURE}`}>
       <form id="edit-add" action={addStepAction} className={`${FORM} scroll-mt-32`}>
@@ -354,14 +364,20 @@ export function AddStepForm({
           />
         </FormField>
 
-        <FormField label={t.contribute.afterStep} size="compact">
-          <select name="afterStepId" className={CONTROL} defaultValue="">
-            <option value="">{t.contribute.afterStepNone}</option>
-            {numberedSteps(route.graph).map((step) => (
-              <option key={step.id} value={step.id}>
-                {step.ordinal}. {step.label}
-              </option>
-            ))}
+        <FormField label={t.contribute.place} size="compact">
+          <select name="place" className={CONTROL} defaultValue="">
+            <option value="">{t.contribute.placeNone}</option>
+            {places.map(({ fit, label, steps }) =>
+              steps.length === 0 ? null : (
+                <optgroup key={fit} label={label}>
+                  {steps.map((step) => (
+                    <option key={step.id} value={`${fit}:${step.id}`}>
+                      {label}: {step.ordinal}. {step.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ),
+            )}
           </select>
         </FormField>
 

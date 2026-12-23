@@ -2,6 +2,7 @@ import { CONTROL } from '@/components/form-parts'
 import { Sortable } from '@/components/sortable'
 import { buttonClass, FormField } from '@/components/ui'
 import { STEP_CATEGORIES, type StepCategory } from '@/domain/enums'
+import { STAGE_FITS } from '@/domain/graph/compose'
 import { STARTER_STAGES } from '@/domain/starter-stages'
 import type { Dictionary } from '@/i18n/dictionaries/en'
 
@@ -11,7 +12,8 @@ const OWN_ROWS = Array.from({ length: 12 }, (_, index) => `own-${index + 1}`)
 /** Common stages to tick, rename and reorder. None is ticked for the contributor. */
 export function StagePicker({ dictionary: t }: { dictionary: Dictionary }) {
   return (
-    <div className="mt-6">
+    <div className="mt-4">
+      <p className="mb-5 max-w-prose text-meta text-ink-700">{t.build.fitExample}</p>
       <Sortable>
         <ul className="vx-stage-rows divide-y divide-hairline border-y border-hairline">
           {STARTER_STAGES.map((stage) => (
@@ -81,6 +83,22 @@ function StageRow({
             {shown}
           </span>
         </label>
+      </div>
+      <div className="hidden pb-1 group-has-[input:checked]/stage:block sm:pl-9">
+        <select
+          name={`fit-${id}`}
+          defaultValue="everyone"
+          aria-label={t.build.fitOf(shown)}
+          data-fit
+          data-first={t.build.startPlain}
+          className={`${CONTROL} max-w-80`}
+        >
+          {STAGE_FITS.map((fit) => (
+            <option key={fit} value={fit}>
+              {t.build.fit[fit]}
+            </option>
+          ))}
+        </select>
       </div>
       <details className="hidden pb-3 group-has-[input:checked]/stage:block sm:pl-9">
         <summary

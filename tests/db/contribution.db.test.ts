@@ -17,6 +17,7 @@ import {
   addEdge,
   addField,
   addStep,
+  addStepWithConnection,
   challengeField,
   confirmField,
   confirmStepFields,
@@ -490,6 +491,83 @@ describe('a route can start with its stages', () => {
 
     const revisions = await prisma.stepRevision.findMany({ where: { step: { routeId } } })
     expect(revisions.map((revision) => revision.authorId)).toEqual([who.amina, who.amina, who.amina])
+  })
+
+  /** The road in words: "Papers > IELTS (alternative)". */
+  const roadOf = async (routeId: string) => {
+    const { steps, edges } = await getRouteStructure(routeId)
+    const label = (id: string) => steps.find((step) => step.id === id)?.label
+    return edges
+      .filter((edge) => !edge.archived)
+      .map((edge) => `${label(edge.fromStepId)} > ${label(edge.toStepId)} (${edge.kind})`)
+      .sort()
+  }
+  const test = StepCategory.language_testing
+
+  it('holds a choice, a test only some need, and a kind nobody named', async () => {
+    const { routeId } = await start([
+      { label: 'Papers', category: StepCategory.documents_preparation },
+      { label: 'IELTS', category: test },
+      { label: 'MOI', category: test, fit: 'instead' },
+      { label: 'GRE', category: test, fit: 'some' },
+      { label: 'Anything', category: StepCategory.other_stage },
+    ])
+    expect(await roadOf(routeId)).toEqual([
+      'GRE > Anything (rejoin)',
+      'IELTS > Anything (rejoin)',
+      'IELTS > GRE (optional_branch)',
+      'MOI > Anything (rejoin)',
+      'MOI > GRE (optional_branch)',
+      'Papers > IELTS (alternative)',
+      'Papers > MOI (alternative)',
+    ])
+  })
+
+  it('adds another way, and one only some need, to a route that already exists', async () => {
+    const { routeId } = await start([
+      { label: 'Papers', category: StepCategory.documents_preparation },
+      { label: 'IELTS', category: test },
+      { label: 'Apply', category: StepCategory.admission_university },
+    ])
+    const { steps } = await getRouteStructure(routeId)
+    const ielts = steps.find((step) => step.label === 'IELTS')!.id
+    const add = (label: string, fit: 'some' | 'instead', connectAfterStepId = ielts) =>
+      addStepWithConnection({
+        actor: { id: who.bikash },
+        routeId,
+        label,
+        category: test,
+        connectAfterStepId,
+        fit,
+      })
+    await add('MOI', 'instead')
+    await add('GRE', 'some')
+    expect(await roadOf(routeId)).toEqual([
+      'GRE > Apply (rejoin)',
+      'IELTS > Apply (sequential)',
+      'IELTS > GRE (optional_branch)',
+      'MOI > Apply (rejoin)',
+      'Papers > IELTS (alternative)',
+      'Papers > MOI (alternative)',
+    ])
+    // Joining IELTS as a choice is a revision under Bikash's name. The first version stays.
+    const kinds = await prisma.stepEdgeRevision.findMany({
+      where: { stepEdge: { routeId, toStepId: ielts } },
+      orderBy: { createdAt: 'asc' },
+    })
+    expect(kinds.map((revision) => [revision.kind, revision.authorId])).toEqual([
+      [StepEdgeKind.sequential, who.amina],
+      [StepEdgeKind.alternative, who.bikash],
+    ])
+
+    // The first stage has nothing to part from, and a refusal writes nothing.
+    const papers = steps.find((step) => step.label === 'Papers')!.id
+    await expect(add('Other papers', 'instead', papers)).rejects.toThrow(/first stage/)
+    expect((await getRouteStructure(routeId)).steps).toHaveLength(5)
+  })
+
+  it('refuses a list that opens with a choice', async () => {
+    await expect(start([{ label: 'GRE', category: test, fit: 'some' }])).rejects.toThrow(/everyone/)
   })
 
   it('publishes nothing when one stage cannot be written', async () => {

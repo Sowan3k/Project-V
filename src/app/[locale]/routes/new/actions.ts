@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 
 import type { SimilarRoute } from '@/components/form-steps'
 import { ROUTE_MECHANISMS, STEP_CATEGORIES, STUDY_LEVELS } from '@/domain/enums'
+import { STAGE_FITS } from '@/domain/graph/compose'
 import { MAX_STARTER_STAGES } from '@/domain/starter-stages'
 import {
   boundedOptionalText,
@@ -66,6 +67,7 @@ function chosenStages(formData: FormData): NewStage[] {
   return chosen.map((id) => ({
     label: requiredText(formData, `label-${id}`, { max: LIMITS.stepLabel, label: 'A stage name' }),
     category: requiredEnum(formData, `category-${id}`, STEP_CATEGORIES, 'The kind of stage'),
+    fit: optionalEnum(formData, `fit-${id}`, STAGE_FITS, 'How a stage fits') ?? 'everyone',
     typicalDurationDays: optionalWholeNumber(formData, `days-${id}`, {
       max: MAX_STAGE_DAYS,
       label: 'The usual length',

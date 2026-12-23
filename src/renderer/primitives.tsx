@@ -64,6 +64,13 @@ export const CATEGORY_STYLE: Record<StepCategory, CategoryStyle> = {
     line: 'var(--color-cat-travel-line)',
     icon: 'M21.5 2.5 7.3 16.7M2.5 6.8l13.3 1.4 1.4 13.3M2.3 15.8l5 .9.9 5',
   },
+  // A map pin: a place on the road that none of the six describes.
+  other_stage: {
+    fill: 'var(--color-cat-other-fill)',
+    ink: 'var(--color-cat-other-ink)',
+    line: 'var(--color-cat-other-line)',
+    icon: 'M12 21.5s7-6.2 7-11.5a7 7 0 1 0-14 0c0 5.3 7 11.5 7 11.5zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
+  },
 }
 
 /** One category icon, scaled from its 24x24 grid and centred on (cx, cy). */

@@ -36,6 +36,7 @@ enum StepCategory {
   funding_scholarship
   immigration_visa
   travel_departure
+  other_stage
 }
 
 enum FieldCategory {
@@ -50,6 +51,7 @@ enum FieldCategory {
   duration
   community_experience
   warning
+  other_information
 }
 
 enum SourceClass {

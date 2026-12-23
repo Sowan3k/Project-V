@@ -25,8 +25,20 @@ By Claude Code
   one page and publishes the same route.
 - "Requirement" is now labelled "Rule or requirement". The stored value has not changed.
 
-**Open:** the six kinds of stage and eleven kinds of information are fixed lists. A kind called
-"Something else" needs a migration, a colour and an icon, so it is the owner's decision.
+- **A route can hold any mix of rules.** Programmes differ: IELTS or an MOI letter, GRE for some,
+  a certificate for others, a test inside the application. Each stage now has one choice: everyone
+  does this, only some programmes need this, or another way to do the stage above. The same choice
+  is on "Add a step" for routes that already exist. `domain/graph/compose.ts` turns the choices
+  into connections. The contributor never draws a graph.
+- **Two new kinds, by the owner's decision:** "Something else" for a stage (`other_stage`) and for
+  a piece of information (`other_information`).
+- **One meeting point on the road.** Where every stage of a choice leads to the same later
+  choices, the road draws one junction instead of a line for each pair. Only the drawing changes.
+  The stored connections and the order of the stages do not.
+
+**Before this goes live:** migration `20261223150000_anything_else` must run on the production
+database first (`npm run db:deploy`). It adds two enum values and changes no row. Vercel does not
+run migrations.
 
 ---
 

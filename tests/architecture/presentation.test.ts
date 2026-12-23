@@ -154,7 +154,7 @@ describe('WCAG contrast — every text token against every background it sits on
    The category palette — Phase 12B, closing a CLAUDE.md §11 open decision
    ══════════════════════════════════════════════════════════════════════════════════════════ */
 
-describe('the six step categories are a measured palette, not a chosen one', () => {
+describe('the step categories are a measured palette, not a chosen one', () => {
   const CATEGORIES = [
     'documents',
     'language',
@@ -162,6 +162,7 @@ describe('the six step categories are a measured palette, not a chosen one', () 
     'funding',
     'immigration',
     'travel',
+    'other',
   ] as const
 
   it('defines three tones for every category', () => {
@@ -244,7 +245,7 @@ describe('the six step categories are a measured palette, not a chosen one', () 
     const white = oklchToRgb(1, 0, 0)
     const failures: string[] = []
 
-    for (const category of ['documents', 'language', 'admission', 'funding', 'immigration', 'travel']) {
+    for (const category of CATEGORIES) {
       const band = tokens.get(`cat-${category}-line`)
       if (!band) {
         failures.push(`cat-${category}-line missing`)
