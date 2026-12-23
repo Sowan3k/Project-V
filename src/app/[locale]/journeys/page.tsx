@@ -18,7 +18,7 @@ import { listJourneys, type JourneyView } from '@/server/journeys/read'
 import { getRouteBySlug, type RouteDetail } from '@/server/routes/read'
 
 /**
- * Every route this person follows, one object each (FR-23). All of it comes from
+ * Every route this person follows, one row each (FR-23). All of it comes from
  * `listJourneys(viewer.id)`, which has no form that works without a user id.
  */
 export const dynamic = 'force-dynamic'
@@ -72,8 +72,8 @@ export default async function JourneysPage({ params }: { params: Promise<{ local
   )
 
   return (
-    <Frame title={t.journey.indexTitle} text={t.journey.privateBadge}>
-      <ul className="grid w-full gap-5">
+    <Frame title={t.journey.indexTitle} text={t.journey.privateBadge} wide>
+      <ul className="w-full divide-y divide-hairline border-t border-hairline">
         {rows.map(({ journey, route }, index) => (
           <li key={journey.id}>
             <JourneyRow
@@ -90,10 +90,21 @@ export default async function JourneysPage({ params }: { params: Promise<{ local
   )
 }
 
-function Frame({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+function Frame({
+  title,
+  text,
+  wide = false,
+  children,
+}: {
+  title: string
+  text: string
+  /** For the list. One line and a button sit on a narrow sheet. */
+  wide?: boolean
+  children: ReactNode
+}) {
   return (
-    <PageCanvas className="py-10">
-      <div className="grid max-w-5xl justify-items-start">
+    <PageCanvas sheet={wide ? 'wide' : 'narrow'} className="py-10">
+      <div className="grid justify-items-start">
         <h1 className="text-title font-semibold tracking-tight text-ink-900">{title}</h1>
         <p className="mt-2 mb-8 max-w-prose text-body text-ink-700">{text}</p>
         {children}
@@ -122,22 +133,15 @@ function JourneyRow({
   return (
     <Link
       href={`/${locale}/routes/${journey.routeSlug}/journey`}
-      className="vx-lift @container block rounded-panel border border-hairline bg-surface p-5 shadow-panel"
+      className="block py-6 transition-colors hover:bg-surface-muted active:bg-surface-muted sm:-mx-3 sm:rounded-control sm:px-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <h2 className="flex items-center gap-3 text-section font-semibold text-ink-900">
-          {route === null ? null : <CountryFlag code={route.destinationCountry} />}
-          {route === null ? journey.routeTitle : countryName(route.destinationCountry)}
-        </h2>
-        {route === null ? null : (
-          <p className="text-body text-ink-900 tabular-nums">
-            {t.journey.overall(stagesDone(stages), stages.length)}
-          </p>
-        )}
-      </div>
+      <h2 className="flex items-center gap-3 text-section font-semibold text-ink-900">
+        {route === null ? null : <CountryFlag code={route.destinationCountry} />}
+        {route === null ? journey.routeTitle : countryName(route.destinationCountry)}
+      </h2>
       {route === null ? null : (
         <>
-          <p className="mt-0.5 text-meta text-ink-500">{journey.routeTitle}</p>
+          <p className="mt-1 text-meta text-ink-500">{journey.routeTitle}</p>
           <div className="vx-draw-across mt-4" style={{ '--i': index } as CSSProperties}>
             <Ribbon
               graph={route.graph}
@@ -149,16 +153,21 @@ function JourneyRow({
               }}
             />
           </div>
-          <p className="mt-4 text-body text-ink-900">
-            {next === null ? (
-              t.journey.nothingLeft
-            ) : (
-              <>
-                <span className="text-ink-500">{t.journey.next}: </span>
-                {next.label}
-              </>
-            )}
-          </p>
+          <div className="mt-3 flex flex-wrap justify-between gap-x-6 text-body text-ink-900">
+            <p>
+              {next === null ? (
+                t.journey.nothingLeft
+              ) : (
+                <>
+                  <span className="text-ink-500">{t.journey.next}: </span>
+                  {next.label}
+                </>
+              )}
+            </p>
+            <p className="text-ink-700 tabular-nums">
+              {t.journey.overall(stagesDone(stages), stages.length)}
+            </p>
+          </div>
         </>
       )}
     </Link>

@@ -271,7 +271,7 @@ function structure(graph: RouteGraph): Structure {
   }
 
   // Tracks. A branch gets a track of its own until it joins, and the road that carries on
-  // stays where it is, so the main road is a straight line and nothing is drawn over anything.
+  // stays where it is, so the main road keeps one track and nothing is drawn over anything.
   const track = new Map<string, number>()
   const edgeTrack = new Map<string, number>()
   const busy: (string | null)[] = []

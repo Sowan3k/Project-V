@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
-const INPUT = inputClass('compact', 'max-lg:min-h-11')
+const INPUT = inputClass('compact', 'text-ellipsis max-lg:min-h-11')
 
 /**
  * The administrator's queue (FR-36, FR-71, §23.2, §23.3).
