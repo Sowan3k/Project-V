@@ -1,15 +1,9 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import {
-  AnnouncedChangeCard,
-  DisruptionCard,
-  RelevanceNote,
-  SeverityChip,
-  SeverityLegend,
-} from '@/components/changes'
-import { ContentColumn, GridRegion, PageGrid } from '@/components/layout'
-import { buttonClass, Disclosure, EmptyState, LinkButton, Rail, TabNav } from '@/components/ui'
+import { ChangeItem, DisruptionItem, ItemList, RelevanceNote } from '@/components/changes'
+import { DISCLOSURE, submitClass } from '@/components/form-parts'
+import { Disclosure, EmptyState, LinkButton, TabNav } from '@/components/ui'
 import type { ChangeRelevance, DisruptionRelevance } from '@/domain/changes'
 import type { ChangeSeverity } from '@/domain/enums'
 import { CHANGE_SEVERITIES } from '@/domain/enums'
@@ -27,31 +21,10 @@ import {
 import { followedRouteReports, type FollowedRouteReport } from '@/server/journeys/changes'
 
 /**
- * The Updates page — Phase 14. FR-28, FR-29, FR-59, FR-61, FR-62, FR-63, FR-76. VR-10.
+ * Updates: every change and disruption, in four tabs that are each a URL (FR-28, FR-29, FR-62).
  *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **A primary context, so a page of its own, with its four views as tabs** (CLAUDE.md §7.1).
- * "Every change across the routes I care about" is not a view of any one route, so it cannot
- * be a route tab. Each tab is its own URL: `/updates`, `/updates/journey`, `/updates/following`
- * and `/updates/elsewhere`, so any of them can be bookmarked or sent.
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **The list is ordered by announcement. Whether a change reaches you is not.**
- *
- * Rows sort by when they were recorded, which is the order a reader catching up expects. The
- * "Affecting my journey" tab is decided by `changeRelevance`, through the same follower report
- * the route's own Changes tab uses, and that decision is made on the effective date (invariant
- * 21, BR-26). A change typed in today about a rule that started in March does not land ahead of
- * somebody who finished that step in April.
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **No email, no push, no unread count** (§35, §8.6). This page is the first-release mechanism
- * for seeing change, which is why it had to exist.
- *
- * Filters are a `<form method="get">`, so they deep-link and work with JavaScript disabled.
- *
- * The two page files wrap this in `PageCanvas`, so each of them visibly sits on the shared
- * canvas (CLAUDE.md §7.2, and the guard in `presentation.test.ts` that reads page files).
+ * Rows are ordered by when they were recorded. Whether one reaches the reader is decided on its
+ * effective date by `changeRelevance`, as on the route's own Changes tab (invariant 21, BR-26).
  */
 
 export const UPDATE_TABS = ['all', 'journey', 'following', 'elsewhere'] as const
@@ -72,11 +45,15 @@ type SearchParams = Record<string, string | string[] | undefined>
 const FEED_LIMIT = 50
 
 /** What the query string asked for, with anything unrecognised ignored rather than trusted. */
-function readFilters(query: SearchParams): { show: Show; severities: ChangeSeverity[] } {
+function readFilters(query: SearchParams): {
+  show: Show
+  severities: ChangeSeverity[]
+} {
   const rawShow = Array.isArray(query.show) ? query.show[0] : query.show
   const show = SHOW_VALUES.find((value) => value === rawShow) ?? 'both'
   const rawSeverity = query.severity
-  const asked = rawSeverity === undefined ? [] : Array.isArray(rawSeverity) ? rawSeverity : [rawSeverity]
+  const asked =
+    rawSeverity === undefined ? [] : Array.isArray(rawSeverity) ? rawSeverity : [rawSeverity]
   const severities = CHANGE_SEVERITIES.filter((severity) => asked.includes(severity))
   return { show, severities }
 }
@@ -122,7 +99,11 @@ function followerRows(
     }
     for (const entry of report.disruptions) {
       if (notOver(entry.disruption, now)) {
-        disruptions.push({ disruption: entry.disruption, route, relevance: entry.relevance })
+        disruptions.push({
+          disruption: entry.disruption,
+          route,
+          relevance: entry.relevance,
+        })
       }
     }
   }
@@ -181,7 +162,12 @@ export async function UpdatesView({
         : recentChanges({ excludeRouteIds, severities, limit: FEED_LIMIT }),
       show === 'changes'
         ? Promise.resolve([])
-        : currentDisruptions({ excludeRouteIds, severities, limit: FEED_LIMIT, now }),
+        : currentDisruptions({
+            excludeRouteIds,
+            severities,
+            limit: FEED_LIMIT,
+            now,
+          }),
     ])
     changes = feedChanges.map((change) => ({
       change,
@@ -194,7 +180,7 @@ export async function UpdatesView({
       relevance: disruptionRelevanceById.get(disruption.id) ?? null,
     }))
   } else if (!signedOutPrivateTab) {
-    // "Affecting my journey" keeps the rows that ask something of this reader: a caution, which
+    // "Affects me" keeps the rows that ask something of this reader: a caution, which
     // only a change on a step they have not finished, or one they said applies, can earn. The
     // same rule as the route page's "needs a look" count, so the two never disagree.
     const keepChange = (row: ChangeRow) =>
@@ -214,259 +200,191 @@ export async function UpdatesView({
   }))
   const here = `${base}${TAB_PATH[tab]}`
 
-  const rail = (
-    <div className="space-y-6">
-      <Rail title={t.updates.summaryTitle} level={2}>
-        <AheadOfYou viewer={viewer !== null} reports={reports} dictionary={t} />
-      </Rail>
-      <Rail title={t.updates.filterTitle} level={2}>
-        <FilterForm action={here} show={show} severities={severities} dictionary={t} />
-      </Rail>
-    </div>
-  )
+  const filtered = show !== 'both' || severities.length > 0
+  const filters = <FilterForm action={here} show={show} severities={severities} dictionary={t} />
+
+  // Situations, not a score: how many rows the "Affects me" tab holds.
+  const aheadChanges = mine.changes.filter((row) => row.relevance?.weight === 'caution').length
+  const aheadDisruptions = mine.disruptions.filter(
+    (row) => row.relevance?.weight === 'caution',
+  ).length
 
   return (
     <>
-      <h1 className="text-title font-semibold tracking-tight text-ink-900">{t.updates.title}</h1>
-      <ContentColumn width="reading">
-        <p className="mt-2 text-sm leading-6 text-ink-700">{t.updates.lede}</p>
-      </ContentColumn>
+      <h1 className="text-title font-semibold text-ink-900">{t.updates.title}</h1>
+      <p className="mt-1 max-w-prose text-body text-ink-700">{t.updates.lede}</p>
+      {tab === 'journey' || aheadChanges + aheadDisruptions === 0 ? null : (
+        <p className="mt-1 text-body">
+          <Link
+            href={`${base}${TAB_PATH.journey}`}
+            className="inline-flex min-h-11 items-center font-medium text-brand-700 underline underline-offset-2 hover:text-brand-900 lg:min-h-0"
+          >
+            {t.updates.ahead(aheadChanges, aheadDisruptions)}
+          </Link>
+        </p>
+      )}
 
       <TabNav label={t.updates.tabsLabel} tabs={tabs} />
 
-      <PageGrid className="mt-6">
-        <GridRegion span={8} tablet={4}>
-          {/* On a phone the rail would sit above the list and push the first change most of a
-              screen down. So below `md` the filter folds into a disclosure, open when a filter
-              is in force so the reader can see what is applied, and the rail is hidden. The
-              "Affecting my journey" tab is the phone's summary. A native <details>, so it
-              opens without JavaScript. */}
-          <div className="mb-6 rounded-panel border border-hairline bg-surface p-4 md:hidden">
-            <Disclosure
-              summary={t.updates.filterTitle}
-              open={show !== 'both' || severities.length > 0}
-            >
-              <div className="mt-3">
-                <FilterForm action={here} show={show} severities={severities} dictionary={t} />
-              </div>
+      {signedOutPrivateTab ? (
+        <EmptyState
+          title={t.updates.signedOut[tab].title}
+          body={t.updates.signedOut[tab].body}
+          action={
+            <LinkButton href={`/${locale}/signin?next=${encodeURIComponent(here)}`}>
+              {t.auth.signIn}
+            </LinkButton>
+          }
+        />
+      ) : (tab === 'journey' || tab === 'following') && reports.length === 0 ? (
+        <EmptyState
+          title={t.updates.notFollowingTitle}
+          body={t.updates.notFollowingBody}
+          action={<LinkButton href={`/${locale}/routes`}>{t.landing.findMyRoute}</LinkButton>}
+        />
+      ) : (
+        <>
+          {/* A phone folds the filter away, open when one is in force. */}
+          <div className="mt-2 border-b border-hairline md:hidden">
+            <Disclosure summary={t.updates.filterTitle} open={filtered} className={DISCLOSURE}>
+              <div className="pt-1 pb-4">{filters}</div>
             </Disclosure>
           </div>
+          <div className="mt-6 hidden border-b border-hairline pb-6 md:block">{filters}</div>
 
-          {signedOutPrivateTab ? (
-            <EmptyState
-              title={t.updates.signedOut[tab].title}
-              body={t.updates.signedOut[tab].body}
-              action={
-                <LinkButton href={`/${locale}/signin?next=${encodeURIComponent(here)}`}>
-                  {t.auth.signIn}
-                </LinkButton>
-              }
-            />
-          ) : (tab === 'journey' || tab === 'following') && reports.length === 0 ? (
-            <EmptyState
-              title={t.updates.notFollowingTitle}
-              body={t.updates.notFollowingBody}
-              action={<LinkButton href={`/${locale}/routes`}>{t.landing.findMyRoute}</LinkButton>}
-            />
-          ) : tab === 'journey' && changes.length === 0 && disruptions.length === 0 ? (
+          {tab === 'journey' && !filtered && changes.length + disruptions.length === 0 ? (
             <EmptyState title={t.updates.nothingAheadTitle} body={t.updates.nothingAheadBody} />
           ) : (
-            <>
+            <div className="mt-8 grid gap-12">
               {show === 'disruptions' ? null : (
-                <ChangeSection rows={changes} locale={locale} dictionary={t} />
+                <ChangeSection
+                  rows={changes}
+                  locale={locale}
+                  empty={severities.length > 0 ? t.updates.noneAtLevel : t.updates.noChanges}
+                  dictionary={t}
+                />
               )}
               {show === 'changes' ? null : (
                 <DisruptionSection
                   rows={disruptions}
                   locale={locale}
                   now={now}
+                  empty={severities.length > 0 ? t.updates.noneAtLevel : t.updates.noDisruptions}
                   dictionary={t}
-                  spaced={show === 'both'}
                 />
               )}
-            </>
+            </div>
           )}
-        </GridRegion>
-        <GridRegion span={4} tablet={2} className="hidden md:block">
-          {rail}
-        </GridRegion>
-      </PageGrid>
+        </>
+      )}
 
-      <section className="mt-10 border-t border-hairline pt-6">
-        <h2 className="text-panel font-semibold text-ink-900">{t.changes.severityLegendTitle}</h2>
-        <div className="mt-2">
-          <SeverityLegend dictionary={t} />
-        </div>
-      </section>
-
-      {/* §35, CLAUDE.md §8.6: VR-10 offers "Subscribe to Alerts". There is no such thing. */}
-      <p className="mt-8 border-t border-hairline pt-4 text-xs leading-5 text-ink-500">
-        {t.changes.noAlerts}
-      </p>
+      <p className="mt-12 text-meta text-ink-500">{t.updates.noAlerts}</p>
     </>
   )
 }
 
+/** Rows this far down are off the first screen, so they may arrive as the reader scrolls. */
+const reveal = (index: number): string => (index < 4 ? '' : 'vx-reveal')
+
 function ChangeSection({
   rows,
   locale,
+  empty,
   dictionary: t,
 }: {
   rows: readonly ChangeRow[]
   locale: string
+  empty: string
   dictionary: Dictionary
 }) {
   return (
     <section>
-      <h2 className="text-section font-semibold tracking-tight text-ink-900">
-        {t.updates.changesTitle}
-      </h2>
+      <h2 className="text-section font-semibold text-ink-900">{t.updates.changesTitle}</h2>
       {rows.length === 0 ? (
-        <p className="mt-3 text-sm text-ink-700">{t.updates.noChanges}</p>
+        <p className="mt-3 text-body text-ink-700">{empty}</p>
       ) : (
-        <>
-          <ul className="mt-3 space-y-3">
-            {rows.map((row) => (
-              <AnnouncedChangeCard
+        <div className="mt-3">
+          <ItemList>
+            {rows.map((row, index) => (
+              <ChangeItem
                 key={row.change.id}
                 change={row.change}
                 locale={locale}
                 dictionary={t}
                 route={row.route}
+                className={reveal(index)}
               >
                 {row.relevance === null ? null : (
                   <RelevanceNote relevance={row.relevance} dictionary={t} />
                 )}
-                {/* §13.3: only the follower can say whether a narrow change applies to them.
-                    The answer is given where the change lives, beside the comparison. */}
+                {/* Only the follower can say whether a narrow change applies (§13.3). */}
                 {row.relevance?.askFollower === true ? (
-                  <p className="mt-2 text-xs">
+                  <p className="text-meta">
                     <Link
                       href={`/${locale}/routes/${row.route.slug}/changes`}
-                      className="text-brand-700 underline"
+                      className="inline-flex min-h-11 items-center text-brand-700 underline underline-offset-2 hover:text-brand-900 lg:min-h-9"
                     >
                       {t.updates.answerOnRoute}
                     </Link>
                   </p>
                 ) : null}
-              </AnnouncedChangeCard>
+              </ChangeItem>
             ))}
-          </ul>
+          </ItemList>
           {rows.length < FEED_LIMIT ? null : (
-            <p className="mt-2 text-xs text-ink-500">{t.updates.limitNote(FEED_LIMIT)}</p>
+            <p className="mt-3 text-meta text-ink-500">{t.updates.limitNote(FEED_LIMIT)}</p>
           )}
-        </>
+        </div>
       )}
     </section>
   )
 }
 
+/** Its own section with its own heading: a disruption is never listed among changes (BR-27). */
 function DisruptionSection({
   rows,
   locale,
   now,
+  empty,
   dictionary: t,
-  spaced,
 }: {
   rows: readonly DisruptionRow[]
   locale: string
   now: Date
+  empty: string
   dictionary: Dictionary
-  spaced: boolean
 }) {
   return (
-    <section className={spaced ? 'mt-10' : ''}>
-      <h2 className="text-section font-semibold tracking-tight text-ink-900">
-        {t.updates.disruptionsTitle}
-      </h2>
+    <section>
+      <h2 className="text-section font-semibold text-ink-900">{t.updates.disruptionsTitle}</h2>
       {rows.length === 0 ? (
-        <p className="mt-3 text-sm text-ink-700">{t.updates.noDisruptions}</p>
+        <p className="mt-3 text-body text-ink-700">{empty}</p>
       ) : (
-        <ul className="mt-3 space-y-3">
-          {rows.map((row) => (
-            <DisruptionCard
-              key={row.disruption.id}
-              disruption={row.disruption}
-              relevance={row.relevance ?? undefined}
-              dictionary={t}
-              now={now}
-              route={{ ...row.route, locale }}
-            />
-          ))}
-        </ul>
+        <>
+          <p className="mt-1 text-meta text-ink-700">{t.changes.disruptionsLede}</p>
+          <div className="mt-3">
+            <ItemList>
+              {rows.map((row, index) => (
+                <DisruptionItem
+                  key={row.disruption.id}
+                  disruption={row.disruption}
+                  relevance={row.relevance ?? undefined}
+                  dictionary={t}
+                  now={now}
+                  locale={locale}
+                  route={row.route}
+                  className={reveal(index)}
+                />
+              ))}
+            </ItemList>
+          </div>
+        </>
       )}
     </section>
   )
 }
 
-/**
- * How many changes land ahead of this reader, by level. The relevance summary §14 asks for.
- *
- * Counts of situations, never a score: each is "this many changes are on steps you have not
- * finished", grouped by the level the contributor gave them. Nothing reads these numbers.
- */
-function AheadOfYou({
-  viewer,
-  reports,
-  dictionary: t,
-}: {
-  viewer: boolean
-  reports: readonly FollowedRouteReport[]
-  dictionary: Dictionary
-}) {
-  if (!viewer || reports.length === 0) {
-    return <p className="text-meta leading-5 text-ink-700">{t.updates.summarySignedOut}</p>
-  }
-
-  const ahead = reports.flatMap(({ report }) =>
-    report.changes.filter((entry) => entry.relevance.weight === 'caution'),
-  )
-  const disruptionsAhead = reports.reduce(
-    (total, { report }) =>
-      total + report.disruptions.filter((entry) => entry.relevance.weight === 'caution').length,
-    0,
-  )
-  const counts = [...CHANGE_SEVERITIES]
-    .reverse()
-    .map((severity) => ({
-      severity,
-      count: ahead.filter((entry) => entry.change.severity === severity).length,
-    }))
-    .filter((entry) => entry.count > 0)
-
-  return (
-    <>
-      <p className="text-meta text-ink-700">{t.updates.summaryLede(reports.length)}</p>
-      {counts.length === 0 && disruptionsAhead === 0 ? (
-        <p className="mt-2 text-meta text-ink-700">{t.updates.summaryNone}</p>
-      ) : (
-        <>
-          {counts.length === 0 ? null : (
-            <ul className="mt-2 space-y-1.5">
-              {counts.map((entry) => (
-                <li key={entry.severity} className="flex items-center gap-2">
-                  <span className="w-6 shrink-0 text-meta font-semibold text-ink-900">
-                    {entry.count}
-                  </span>
-                  <SeverityChip severity={entry.severity} dictionary={t} />
-                </li>
-              ))}
-            </ul>
-          )}
-          {disruptionsAhead === 0 ? null : (
-            <p className="mt-2 text-meta text-ink-700">
-              {t.updates.summaryDisruptions(disruptionsAhead)}
-            </p>
-          )}
-        </>
-      )}
-    </>
-  )
-}
-
-/**
- * VR-10's "Filter Updates" panel, as a GET form. Deep-linkable, and it works with no script.
- */
+/** A GET form, so a filtered list is a URL and works without a script. */
 function FilterForm({
   action,
   show,
@@ -478,49 +396,63 @@ function FilterForm({
   severities: readonly ChangeSeverity[]
   dictionary: Dictionary
 }) {
+  const option =
+    'flex min-h-11 cursor-pointer items-start gap-2.5 py-2 text-meta text-ink-900 lg:min-h-9 lg:py-1'
+  const mark = 'mt-0.5 size-4 shrink-0 accent-brand-700'
+
   return (
-    <form method="get" action={action}>
+    <form method="get" action={action} className="grid gap-4">
       <fieldset>
-        <legend className="text-meta font-medium text-ink-900">{t.updates.filterType}</legend>
-        <ul className="mt-1 space-y-1">
-          {SHOW_VALUES.map((value) => (
-            <li key={value}>
-              <label className="flex items-center gap-2 text-meta text-ink-700">
-                <input type="radio" name="show" value={value} defaultChecked={value === show} />
+        <legend className="text-meta font-medium text-ink-700">{t.updates.filterSeverity}</legend>
+        <p className="text-meta text-ink-500">{t.changes.severityExplainer}</p>
+        <div className="grid gap-x-6 sm:grid-cols-2 xl:grid-cols-4">
+          {[...CHANGE_SEVERITIES].reverse().map((severity) => (
+            <label key={severity} className={option}>
+              <input
+                type="checkbox"
+                name="severity"
+                value={severity}
+                defaultChecked={severities.includes(severity)}
+                className={mark}
+              />
+              <span>
+                {t.changes.severity[severity]}
+                <span className="block text-ink-500">{t.changes.severityMeaning[severity]}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+        <fieldset>
+          <legend className="sr-only">{t.updates.filterType}</legend>
+          <div className="flex flex-wrap gap-x-6">
+            {SHOW_VALUES.map((value) => (
+              <label key={value} className={option}>
+                <input
+                  type="radio"
+                  name="show"
+                  value={value}
+                  defaultChecked={value === show}
+                  className={mark}
+                />
                 {t.updates.type[value]}
               </label>
-            </li>
-          ))}
-        </ul>
-      </fieldset>
-
-      <fieldset className="mt-4">
-        <legend className="text-meta font-medium text-ink-900">{t.updates.filterSeverity}</legend>
-        <ul className="mt-1 space-y-1">
-          {[...CHANGE_SEVERITIES].reverse().map((severity) => (
-            <li key={severity}>
-              <label className="flex items-center gap-2 text-meta text-ink-700">
-                <input
-                  type="checkbox"
-                  name="severity"
-                  value={severity}
-                  defaultChecked={severities.includes(severity)}
-                />
-                {t.changes.severity[severity]}
-              </label>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-1 text-micro text-ink-500">{t.updates.filterSeverityHint}</p>
-      </fieldset>
-
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="submit" className={buttonClass('primary', { size: 'compact' })}>
+            ))}
+          </div>
+        </fieldset>
+        <button type="submit" className={submitClass('secondary')}>
           {t.updates.apply}
         </button>
-        <Link href={action} className="text-meta text-brand-700 underline">
-          {t.updates.clear}
-        </Link>
+        {show === 'both' && severities.length === 0 ? null : (
+          <Link
+            href={action}
+            className="inline-flex min-h-11 items-center text-meta text-brand-700 underline underline-offset-2 hover:text-brand-900 lg:min-h-9"
+          >
+            {t.updates.clear}
+          </Link>
+        )}
       </div>
     </form>
   )

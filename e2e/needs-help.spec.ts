@@ -70,12 +70,11 @@ test.describe('what needs help on a route', () => {
     await page.goto(`/en/routes/${slug}`)
 
     // The passport's caution now leads somewhere.
-    await page.getByRole('link', { name: 'See which fields' }).click()
+    await page.getByRole('link', { name: /See which fields/ }).click()
     await expect(page).toHaveURL(new RegExp(`/en/routes/${slug}#needs-help$`))
 
     const section = page.locator('#needs-help')
-    await expect(section.getByRole('heading', { name: 'What needs help' })).toBeVisible()
-    await expect(section.getByText('Contested (1)')).toBeVisible()
+    await expect(section.getByRole('heading', { name: 'Contested (1)' })).toBeVisible()
     // What was challenged, why, and the words saying contested is not wrong.
     await expect(section.getByText(`They moved online ${tag}`)).toBeVisible()
     await expect(section.getByText(/Contested does not mean wrong/)).toBeVisible()
@@ -92,7 +91,10 @@ test.describe('what needs help on a route', () => {
     const context = await browser.newContext({ javaScriptEnabled: false })
     const page = await context.newPage()
     await page.goto(`/en/routes/${slug}#needs-help`)
-    await page.locator('#needs-help').getByRole('link', { name: 'Go to this field' }).click()
+    const link = page.locator('#needs-help').getByRole('link', { name: 'Go to this field' })
+    await expect(link).toBeVisible()
+    // By keyboard: a click waits for animation frames, which never settle without JavaScript.
+    await link.press('Enter')
     await expect(page.locator(`#field-${fieldId}`)).toBeVisible()
     await context.close()
   })

@@ -28,8 +28,6 @@ const url = process.env.TEST_DATABASE_URL
 
 const strings: RouteVisualStrings = {
   categories: en.stepCategory,
-  start: en.route.start,
-  destination: en.route.destination,
   added: en.route.stepAdded,
   archived: en.route.stepArchived,
   disrupted: en.route.stepDisrupted,

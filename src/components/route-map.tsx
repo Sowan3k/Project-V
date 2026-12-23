@@ -1,62 +1,53 @@
+import type { ReactNode } from 'react'
+
+import { FieldViewport } from '@/components/field-viewport'
 import type { Dictionary } from '@/i18n/dictionaries/en'
-import { ResponsiveRoad, type RouteVisualProps } from '@/renderer'
-import type { RouteSummary } from '@/server/routes/read'
+import { ResponsiveRoad, Ribbon, type RouteVisualProps } from '@/renderer'
 
 import { rendererStrings } from './route-shared'
 
 /**
- * The route's wayfinding frame. Place names belong in the page, while the renderer only
- * receives a graph and presentation annotations (invariants 24 and 25). The departure
- * estimate already lives in RouteContext; this frame does not calculate a second timeline.
+ * The route as a field: the ribbon above as an overview, the road below it. Both come from the
+ * same graph through the same layout, so they cannot disagree (invariant 25).
  */
-export function RouteMap({
-  route,
+export function RouteField({
+  graph,
   dictionary: t,
   selectedStepId,
   stepHrefs,
   annotations,
-  privateJourney = false,
+  details,
+  empty,
 }: {
-  route: Pick<RouteSummary, 'graph' | 'originCountry' | 'destinationCountry'>
+  graph: RouteVisualProps['graph']
   dictionary: Dictionary
   selectedStepId?: string
   stepHrefs?: Readonly<Record<string, string>>
   annotations?: RouteVisualProps['annotations']
-  privateJourney?: boolean
+  /** Short facts per stage, drawn only when a reader zooms in. */
+  details?: ReadonlyMap<string, readonly string[]>
+  /** Shown in place of the drawing while a route has no stages. */
+  empty?: ReactNode
 }) {
+  const strings = rendererStrings(t)
+  if (graph.steps.every((step) => step.archived)) {
+    return (
+      <div id="route-map" className="flex flex-1 items-center justify-center p-8 text-body text-ink-700">
+        {empty ?? t.route.noSteps}
+      </div>
+    )
+  }
+  const shared = { graph, strings, selectedStepId, stepHrefs, annotations }
   return (
-    <div id="route-map" className="scroll-mt-6 rounded-panel border border-hairline bg-surface">
-      <div className="flex items-center gap-3 border-b border-hairline px-4 py-3 sm:px-5">
-        <div className="min-w-0">
-          <p className="text-micro text-ink-500">{t.route.start}</p>
-          <p className="text-panel font-semibold text-ink-900">{route.originCountry}</p>
-        </div>
-        <div className="flex min-w-6 flex-1 items-center" aria-hidden="true">
-          <span className="h-2 w-2 shrink-0 rounded-full border-2 border-brand-700" />
-          <span className="h-px flex-1 bg-hairline" />
-          <svg viewBox="0 0 20 20" width="20" height="20" fill="none" className="shrink-0 text-brand-700">
-            <path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </div>
-        <div className="min-w-0 text-right">
-          <p className="text-micro text-ink-500">{t.route.destination}</p>
-          <p className="text-panel font-semibold text-ink-900">{route.destinationCountry}</p>
-        </div>
-      </div>
-
-      <p className="px-4 pt-4 text-meta leading-6 text-ink-500 sm:px-5">
-        {privateJourney ? t.journey.mapGuide : t.route.mapGuide}
-      </p>
-      {/* The map owns its overflow; a long/branching route never widens the page. */}
-      <div className="overflow-x-auto px-2 pb-3 pt-1 sm:px-4">
-        <ResponsiveRoad
-          graph={route.graph}
-          strings={rendererStrings(t)}
-          selectedStepId={selectedStepId}
-          stepHrefs={stepHrefs}
-          annotations={annotations}
-        />
-      </div>
+    <div id="route-map" className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <FieldViewport
+        className="flex-1"
+        label={t.field.label}
+        controls={{ zoomIn: t.field.zoomIn, zoomOut: t.field.zoomOut, fit: t.field.fit }}
+        overview={<Ribbon {...shared} />}
+      >
+        <ResponsiveRoad {...shared} details={details} />
+      </FieldViewport>
     </div>
   )
 }

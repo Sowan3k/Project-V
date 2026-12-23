@@ -1,21 +1,22 @@
-import { ContentColumn, PageCanvas } from '@/components/layout'
+import { PageCanvas } from '@/components/layout'
+import { LinkButton } from '@/components/ui'
 import { DEFAULT_LOCALE } from '@/i18n/config'
 import { getDictionary } from '@/i18n/get-dictionary'
 
-/**
- * One of the few screens that genuinely is only reading matter, so a centred reading measure
- * is right here — and is the exception the layout primitives exist to make deliberate rather
- * than accidental.
- */
+/** Shown for a missing route and, through `[...rest]`, for any mistyped address. */
 export default async function NotFound() {
   const t = await getDictionary(DEFAULT_LOCALE)
 
   return (
-    <PageCanvas className="py-24">
-      <ContentColumn width="reading" centred>
-        <h1 className="text-title font-semibold text-ink-900">{t.notFound.title}</h1>
-        <p className="mt-4 text-ink-700">{t.notFound.body}</p>
-      </ContentColumn>
+    <PageCanvas sheet="narrow" className="py-12 sm:py-16">
+      <h1 className="text-title font-semibold text-ink-900">{t.notFound.title}</h1>
+      <p className="mt-2 max-w-prose text-panel text-ink-700">{t.notFound.body}</p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <LinkButton href={`/${DEFAULT_LOCALE}/routes`}>{t.landing.findMyRoute}</LinkButton>
+        <LinkButton href={`/${DEFAULT_LOCALE}`} tone="secondary">
+          {t.nav.home}
+        </LinkButton>
+      </div>
     </PageCanvas>
   )
 }

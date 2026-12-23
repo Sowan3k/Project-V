@@ -199,7 +199,34 @@ export interface MaintenanceRow extends MergeIdentity {
   readonly title: string
   readonly lifecycleState: RouteLifecycleState
   readonly createdAt: Date
+  /** Stages on the route now, archived ones left out. */
+  readonly stageCount: number
+  /** The newest edit to the route, a step, a connection or a field. */
+  readonly lastChangedAt: Date
   readonly mergedIntoSlug: string | null
+}
+
+/** When each route was last edited, by the same definition the route page uses. */
+async function lastChanges(): Promise<ReadonlyMap<string, Date>> {
+  const rows = await prisma.$queryRaw<{ routeId: string; lastChangedAt: Date }[]>`
+    SELECT "routeId", MAX("createdAt") AS "lastChangedAt"
+      FROM (
+        SELECT r."routeId", r."createdAt" FROM route_revisions r
+        UNION ALL
+        SELECT s."routeId", sr."createdAt"
+          FROM step_revisions sr JOIN steps s ON s.id = sr."stepId"
+        UNION ALL
+        SELECT e."routeId", er."createdAt"
+          FROM step_edge_revisions er JOIN step_edges e ON e.id = er."stepEdgeId"
+        UNION ALL
+        SELECT s."routeId", fr."createdAt"
+          FROM field_revisions fr
+          JOIN fields f ON f.id = fr."fieldId"
+          JOIN steps s ON s.id = f."stepId"
+      ) revisions
+     GROUP BY "routeId"
+  `
+  return new Map(rows.map((row) => [row.routeId, row.lastChangedAt]))
 }
 
 /**
@@ -211,6 +238,7 @@ export interface MaintenanceRow extends MergeIdentity {
  * it is seasonal or less popular".
  */
 export async function routesForMaintenance(limit = 200): Promise<readonly MaintenanceRow[]> {
+  const changed = await lastChanges()
   const rows = await prisma.route.findMany({
     select: {
       id: true,
@@ -228,6 +256,7 @@ export async function routesForMaintenance(limit = 200): Promise<readonly Mainte
       intake: true,
       currentRevision: { select: { title: true } },
       mergedInto: { select: { slug: true } },
+      steps: { where: { archivedAt: null }, select: { id: true } },
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     take: limit,
@@ -239,6 +268,8 @@ export async function routesForMaintenance(limit = 200): Promise<readonly Mainte
     title: row.currentRevision?.title ?? row.slug,
     lifecycleState: row.lifecycleState,
     createdAt: row.createdAt,
+    stageCount: row.steps.length,
+    lastChangedAt: changed.get(row.id) ?? row.createdAt,
     originCountry: row.originCountry,
     destinationCountry: row.destinationCountry,
     studyLevel: row.studyLevel,

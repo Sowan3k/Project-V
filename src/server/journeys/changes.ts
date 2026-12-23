@@ -170,7 +170,13 @@ export async function followerChangeReport(
  * One followed route, with what its changes mean for this follower. Phase 14.
  */
 export interface FollowedRouteReport {
-  readonly route: { readonly id: string; readonly slug: string; readonly title: string }
+  readonly route: {
+    readonly id: string
+    readonly slug: string
+    readonly title: string
+    readonly originCountry: string
+    readonly destinationCountry: string
+  }
   readonly report: FollowerChangeReport
 }
 
@@ -192,7 +198,15 @@ export async function followedRouteReports(
   const journeys = await prisma.journey.findMany({
     where: { userId, archivedAt: null },
     select: {
-      route: { select: { id: true, slug: true, currentRevision: { select: { title: true } } } },
+      route: {
+        select: {
+          id: true,
+          slug: true,
+          originCountry: true,
+          destinationCountry: true,
+          currentRevision: { select: { title: true } },
+        },
+      },
     },
     orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
   })
@@ -207,6 +221,8 @@ export async function followedRouteReports(
               id: route.id,
               slug: route.slug,
               title: route.currentRevision?.title ?? route.slug,
+              originCountry: route.originCountry,
+              destinationCountry: route.destinationCountry,
             },
             report,
           }

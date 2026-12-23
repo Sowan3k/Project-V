@@ -10,30 +10,9 @@ import { getDictionary } from '@/i18n/get-dictionary'
 import { lifecycleHistory, mergedIntoThis } from '@/server/lifecycle/read'
 import { getRouteBySlug, getRouteHistory } from '@/server/routes/read'
 
-/**
- * Route history — FR-08, FR-31, §17.2.
- *
- * "If multiple contributors change a field over time, the history should remain visible so
- * that mistakes can be reversed and contradictory periods can be understood."
- *
- * A sibling view of the same route, rendered inside the same persistent context with the tab
- * bar. It has its own URL — deep-linkable and shareable — but the route's title, maturity and
- * fly window stay on screen, so this reads as a different view of one object rather than a
- * different place.
- *
- * The plain chronological record. The shadow comparison that answers *how much* changed and
- * *whether it affects you* is Phase 10.
- */
+/** Every revision of the route, newest first, under the same route bar as the other tabs (FR-31). */
 export const dynamic = 'force-dynamic'
 
-/**
- * The route's own name in the browser tab - Phase 12.
- *
- * A reader comparing three routes has three tabs; identical titles make that impossible to
- * work with, and a bookmark or a shared link carries the same title into somebody else's
- * history. `notPublished` rather than a blank for a route that does not exist, so a broken
- * link is legible in a tab too.
- */
 export async function generateMetadata({
   params,
 }: {
@@ -61,8 +40,6 @@ export default async function RouteHistoryPage({
 
   const [history, standing, mergedFrom] = await Promise.all([
     getRouteHistory(route.id),
-    // Phase 11 — how the route's standing has moved, beside how its content has. Both belong
-    // on the History tab: they are the same question at two levels (FR-11, FR-31, §19).
     lifecycleHistory(route.id),
     mergedIntoThis(route.id),
   ])
@@ -71,16 +48,10 @@ export default async function RouteHistoryPage({
     <RouteContext route={route} dictionary={t} locale={locale} tab="history">
       <ContentColumn width="wide">
         <h2 className="text-section font-semibold text-ink-900">{t.route.history}</h2>
-        <ContentColumn width="reading">
-          <p className="mt-2 text-sm leading-6 text-ink-700">{t.route.historyLede}</p>
-        </ContentColumn>
-
-        {history.length === 0 ? (
-          <p className="mt-6 text-sm text-ink-700">{t.route.historyEmpty}</p>
-        ) : (
-          <RouteHistoryList entries={history} locale={locale} dictionary={t} />
-        )}
-
+        <p className="mt-1 text-body text-ink-700">
+          {history.length === 0 ? t.route.historyEmpty : t.route.historyLede}
+        </p>
+        <RouteHistoryList entries={history} locale={locale} dictionary={t} />
         <MergedFromList routes={mergedFrom} locale={locale} dictionary={t} />
         <LifecycleHistory events={standing} locale={locale} dictionary={t} />
       </ContentColumn>

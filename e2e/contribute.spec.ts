@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 
+import { FieldCategory, SourceClass, StepCategory } from '../src/domain/enums'
 import { generateHandle } from '../src/server/auth/handle'
 import { prisma } from '../src/server/db/client'
 
@@ -82,17 +83,17 @@ test.describe('the contribution loop', () => {
 
     // 1. Create. Reached from the search page, where a student notices the gap.
     await page.goto('/en/routes')
-    await page.getByRole('link', { name: /add a missing route/i }).click()
+    await page.getByRole('link', { name: /add a route/i }).click()
     await expect(page).toHaveURL(/\/en\/routes\/new$/)
 
     const title = `Bangladesh to Malaysia by direct application ${randomUUID().slice(0, 6)}`
     await page.locator('input[name="title"]').fill(title)
-    await page.locator('input[name="destinationCountry"]').fill('MY')
-    await page.getByRole('button', { name: /create this route/i }).click()
+    await page.locator('select[name="destinationCountry"]').selectOption('MY')
+    await page.getByRole('button', { name: /^add route$/i }).click()
 
     // 2. It exists immediately. No draft, no queue, no "submitted for review".
     await expect(page).toHaveURL(/\/en\/routes\/bd-my-/)
-    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+    await expect(page.locator('[data-route-bar]').getByText(title)).toBeVisible()
     const routeUrl = page.url()
 
     const body = (await page.locator('body').innerText()).toLowerCase()
@@ -103,26 +104,34 @@ test.describe('the contribution loop', () => {
 
     // 4. Build the road. VR-09's "Build Road" stage, in place on the route itself.
     await page.getByText(/^add a step$/i).click()
-    await page.locator('input[name="label"]').fill('Collect and attest documents')
+    const stepForm = page.locator('form').filter({ has: page.getByRole('button', { name: /add this step/i }) })
+    await stepForm.locator('input[name="label"]').fill('Collect and attest documents')
+    // Nothing is chosen for the contributor, so the kind has to be picked.
+    await expect(stepForm.locator('select[name="category"]')).toHaveValue('')
+    await stepForm.locator('select[name="category"]').selectOption(StepCategory.documents_preparation)
     await page.getByRole('button', { name: /add this step/i }).click()
 
-    // In the step list, by role. A plain text match also finds the SVG's own <title>, which
-    // is hidden — and which is itself the proof for the assertion below: the renderer drew
-    // the new step, with no route-specific code anywhere (invariant 24).
-    await expect(page.locator('ol').getByRole('link', { name: /collect and attest documents/i })).toBeVisible()
+    // On the road, by role: the renderer drew the new step as a link, with no route-specific
+    // code anywhere (invariant 24).
+    await expect(
+      page.getByRole('link', { name: /open this step.*collect and attest documents/i }),
+    ).toBeVisible()
 
     // 5. It draws through the ordinary renderer.
     // Interactive Roads are groups so station links remain accessible; only one density
     // is visible at a time. Keep asserting the actual drawing, not a decorative page icon.
     await expect(page.locator('svg[data-route-visual="road"]:visible')).toBeVisible()
     await expect(
-      page.locator('svg[data-route-visual="road"]:visible').locator('title').filter({ hasText: /collect and attest documents/i }),
+      page.locator('svg[data-route-visual="road"]:visible').getByRole('link', { name: /collect and attest documents/i }),
     ).toHaveCount(1)
 
     // 6. Add information to the step (FR-15).
     await openFirstStep(page)
     await page.getByText(/add information to this step/i).click()
     const addForm = page.locator('form').filter({ has: page.getByRole('button', { name: /add this information/i }) })
+    await expect(addForm.locator('select[name="sourceClass"]')).toHaveValue('')
+    await addForm.locator('select[name="category"]').selectOption(FieldCategory.requirement)
+    await addForm.locator('select[name="sourceClass"]').selectOption(SourceClass.community_submission)
     await addForm.locator('textarea[name="valueText"]').fill('Transcripts must be attested by the ministry')
     await page.getByRole('button', { name: /add this information/i }).click()
 
@@ -194,19 +203,12 @@ test.describe('the contribution loop', () => {
     const firstField = page.locator('main li').filter({ has: page.locator('select[name="reason"]') }).first()
 
     // CONFIRM — one click, no form, because nothing changed.
-    const valueBefore = await firstField.locator('p.text-sm').first().innerText()
+    const valueBefore = await firstField.locator('[data-field-value]').first().innerText()
     await firstField.getByText(/^still accurate$/i).click()
 
     /*
-     * Scoped to the field row **and** to the provenance paragraph — Phase 12E.
-     *
-     * "Last confirmed" now appears three times on this page, and two of them are hidden inside
-     * collapsed `<details>`: the route passport's line, and the VR-08 comparison panel's fact
-     * list, which states when the value a contributor is about to correct was last confirmed.
-     * Scoping to the row stopped being enough the moment the third one moved *into* the row.
-     *
-     * The provenance line is a `<p>`; the comparison panel's is a `<dt>`. Naming the element
-     * is what makes this assertion say which of the three it means.
+     * Scoped to the field row and to the provenance paragraph, because the route's own
+     * standing also says "last confirmed".
      */
     await expect(
       page
@@ -222,6 +224,8 @@ test.describe('the contribution loop', () => {
     await page.goto(stepUrl)
     const row = page.locator('main li').filter({ has: page.locator('select[name="reason"]') }).first()
     await row.getByText(/^flag a problem$/i).click()
+    // A reason is never preselected.
+    await expect(row.locator('select[name="reason"]')).toHaveValue('')
     await row.locator('select[name="reason"]').selectOption('broken_link')
     await row.locator('textarea[name="note"]').fill('That link goes nowhere now.')
     await row.getByRole('button', { name: /^flag it$/i }).click()
@@ -232,9 +236,6 @@ test.describe('the contribution loop', () => {
     await expect(
       page.locator('#route-step-info').getByText(/that link goes nowhere now/i).first(),
     ).toBeVisible()
-    await expect(
-      page.locator('#needs-help').getByText(/that link goes nowhere now/i).first(),
-    ).toBeVisible()
     await expect(page.getByText(/broken link/i).first()).toBeVisible()
 
     // The value itself is untouched: a challenge says "this may be wrong", not "this is".
@@ -243,9 +244,15 @@ test.describe('the contribution loop', () => {
         .locator('main li')
         .filter({ has: page.locator('select[name="reason"]') })
         .first()
-        .locator('p.text-sm')
+        .locator('[data-field-value]')
         .first(),
     ).toHaveText(valueBefore)
+
+    // The list is part of the route's own summary, and an address with its name opens it.
+    await page.goto('/en/routes/e2e-test-route#needs-help')
+    await expect(
+      page.locator('#needs-help').getByText(/that link goes nowhere now/i).first(),
+    ).toBeVisible()
 
     await context.close()
   })
@@ -256,14 +263,17 @@ test.describe('the contribution loop', () => {
     await page.goto('/en/routes/e2e-test-route')
     await openFirstStep(page)
 
-    await expect(page.getByText(/sign in to correct or confirm this/i).first()).toBeVisible()
+    await expect(page.getByText(/sign in to edit this route/i).first()).toBeVisible()
     // No disabled buttons pretending to be usable, and no forms that would fail on submit.
     expect(await page.getByText(/^still accurate$/i).count()).toBe(0)
     expect(await page.getByText(/^flag a problem$/i).count()).toBe(0)
 
-    // Reading is entirely unaffected: the road, the steps and the fields are all there.
+    // Reading is entirely unaffected. A phone shows the open step alone, with the way back.
+    await expect(page.locator('[data-field-value]').first()).toBeVisible()
+    if ((page.viewportSize()?.width ?? 0) < 768) {
+      await page.getByRole('link', { name: 'Back to the route' }).click()
+    }
     await expect(page.locator('svg[data-route-visual="road"]:visible')).toBeVisible()
-    await expect(page.getByText(/information in/i)).toBeVisible()
   })
 
   test('there is nowhere to attach a document in a contribution', async ({ browser }) => {

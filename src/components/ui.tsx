@@ -22,69 +22,75 @@ import type { ReactNode } from 'react'
 
 /* ── Brand ─────────────────────────────────────────────────────────────────────────────── */
 
+/** `default` sits on a light surface, `inverse` on the deep indigo. */
+export type BrandTone = 'default' | 'inverse'
+
 /**
- * The brand mark: the road, matching `src/app/icon.svg`.
+ * The brand mark: V, E and X drawn as one route. V's right arm is also E's spine, where the
+ * road splits into three parallel lanes; the lanes join again at the crossing of X.
  *
- * Deliberately **not** a letterform. The final public name is an open decision (D-32,
- * CLAUDE.md §11) and a mark built from a letter would have to be redrawn if the name
- * changes. A road would not — it is the product's metaphor rather than its spelling.
- *
- * Hand-drawn, which invariant 24 permits without qualification: it is fixed brand furniture,
- * no route data reaches it, and it renders identically for every destination.
+ * Fixed brand furniture (invariant 24): no route data reaches it. `src/app/icon.svg` is the
+ * same drawing made heavier for 16px. `size` is the height; the mark is wider than it is tall.
  */
-export function BrandMark({ size = 28 }: { size?: number }) {
+export function BrandMark({ size = 28, tone = 'default' }: { size?: number; tone?: BrandTone }) {
+  const inverse = tone === 'inverse'
   return (
-    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" className="shrink-0">
-      <rect width="32" height="32" rx="7" fill="var(--color-brand-900)" />
+    <svg
+      viewBox="0 0 38 24"
+      width={(size * 38) / 24}
+      height={size}
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      {/* The middle lane runs under the letters, so no seam shows where they meet. */}
       <path
-        d="M8 24 C 8 17, 14 17, 14 12 C 14 8, 19 8, 22 9"
-        fill="none"
-        stroke="var(--color-surface)"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        opacity="0.92"
+        d="M30 12.97V10.07H12.44L11.62 12.97Z"
+        fill={inverse ? 'var(--color-accent)' : 'var(--color-brand-700)'}
       />
-      <circle cx="8" cy="24" r="2.6" fill="var(--color-surface)" />
-      <circle cx="23" cy="9" r="3.2" fill="var(--color-brand-500)" />
+      <path
+        d="M26.18 0H13.57L8.5 20L3.43 0H0L6.79 24H25.68L30 15.23L34.32 24H38L31.84 11.49L37.5 0H33.82L30 7.76ZM16.18 2.9H23.93L28.16 11.49L23.43 21.1H11.03Z"
+        fill={inverse ? 'var(--color-surface)' : 'var(--color-brand-900)'}
+        fillRule="evenodd"
+      />
     </svg>
   )
 }
 
 /**
- * The full lockup — mark, Bengali wordmark, English name.
+ * The full lockup: mark, Bengali name, English name.
  *
- * Bengali identity, English interface (CLAUDE.md §8.5.6): the Bengali is the brand and leads,
- * the English name sits beneath it as the readable name of the thing. `lang="bn"` is not
- * decoration — it tells a screen reader to switch pronunciation, and without it the Bengali
- * is read as though it were English.
+ * Bengali identity, English interface (CLAUDE.md §8.5.6): the Bengali leads and the English
+ * name sits beneath it. `lang="bn"` tells a screen reader to switch pronunciation.
  */
 export function BrandLockup({
   nameBn,
   nameEn,
   tagline,
   size = 'default',
+  tone = 'default',
 }: {
   nameBn: string
   nameEn: string
   tagline?: string
   size?: 'default' | 'large'
+  tone?: BrandTone
 }) {
   const large = size === 'large'
+  const lead = tone === 'inverse' ? 'text-surface' : 'text-brand-900'
+  const support = tone === 'inverse' ? 'text-brand-50' : 'text-ink-500'
   return (
-    <span className="flex items-center gap-2.5">
-      <BrandMark size={large ? 38 : 30} />
-      <span className="flex flex-col leading-none">
+    <span className="flex items-center gap-3">
+      <BrandMark size={large ? 40 : 28} tone={tone} />
+      <span className="flex flex-col">
         <span
           lang="bn"
-          className={`font-bengali font-semibold text-brand-900 ${large ? 'text-section' : 'text-panel'}`}
+          className={`font-bengali font-bold ${lead} ${large ? 'text-title' : 'text-panel leading-tight'}`}
         >
           {nameBn}
         </span>
-        <span className="mt-1 text-micro font-medium tracking-[0.14em] text-ink-500 uppercase">
-          {nameEn}
-        </span>
+        <span className={`text-micro font-medium ${support}`}>{nameEn}</span>
         {tagline === undefined ? null : (
-          <span className="mt-1 text-micro text-ink-500">{tagline}</span>
+          <span className={`mt-1 text-micro ${support}`}>{tagline}</span>
         )}
       </span>
     </span>
@@ -166,7 +172,7 @@ export type ButtonTone = 'primary' | 'secondary' | 'caution' | 'bare'
  *
  * `default` is a page's own action — sign in, follow this route, find my route. `compact` is
  * a submit inside a disclosure or a form row, where a full-size button would dominate the
- * field it belongs to; six of those had been hand-written at `px-3 py-1.5 text-xs` before
+ * field it belongs to; six of those had been hand-written at `px-3 py-1.5 text-micro` before
  * this existed, which is exactly the drift the primitives are for.
  */
 export type ButtonSize = 'default' | 'compact'
@@ -177,8 +183,8 @@ export function buttonClass(
 ): string {
   const base = 'inline-flex items-center justify-center gap-2 rounded-control font-medium'
   const sizes: Record<ButtonSize, string> = {
-    default: 'px-4 py-2.5 text-sm',
-    compact: 'px-3 py-1.5 text-meta',
+    default: 'min-h-11 px-4 py-2 text-body',
+    compact: 'min-h-9 px-3 py-1 text-meta',
   }
   /*
    * The three filled tones carry a *surface* from Phase 12M — a vertical gradient, a hairline
@@ -189,8 +195,8 @@ export function buttonClass(
    * against that fill rather than against the gradient.
    */
   const tones: Record<ButtonTone, string> = {
-    primary: 'vx-btn vx-btn-primary bg-brand-700 text-white',
-    secondary: 'vx-btn vx-btn-secondary border border-hairline bg-surface text-ink-900',
+    primary: 'vx-btn-primary bg-brand-700 text-white',
+    secondary: 'vx-btn-secondary border border-control bg-surface text-ink-900',
     /**
      * The one tone whose action has a consequence different in kind — Phase 12E.
      *
@@ -200,9 +206,9 @@ export function buttonClass(
      * deliberately the *same* attention colour as every other caution in the product (§7.3):
      * one colour meaning "read this", never a palette of severities.
      */
-    caution: 'vx-btn vx-btn-caution bg-caution-900 text-white',
+    caution: 'bg-caution-900 text-white',
     // Sizeless by nature: it is a link wearing a button's affordances, not a filled control.
-    bare: 'px-1 py-0.5 text-sm text-brand-700 hover:underline',
+    bare: 'px-1 py-0.5 text-body text-brand-700 hover:underline',
   }
   const sizing = tone === 'bare' ? '' : sizes[size]
   return `${base} ${sizing} ${tones[tone]} ${className}`
@@ -417,8 +423,8 @@ export function TabNav({
               aria-current={tab.current ? 'page' : undefined}
               className={
                 tab.current
-                  ? 'inline-block border-b-2 border-brand-700 px-3 py-2 text-sm font-medium text-ink-900'
-                  : 'inline-block border-b-2 border-transparent px-3 py-2 text-sm text-ink-500 hover:border-hairline hover:text-ink-900'
+                  ? 'inline-flex min-h-11 items-center border-b-2 border-brand-700 px-3 text-body font-medium text-ink-900'
+                  : 'inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-body text-ink-500 hover:border-hairline hover:text-ink-900'
               }
             >
               {tab.label}
@@ -454,7 +460,7 @@ export function EmptyState({
   return (
     <Panel tone="sunken" className="px-6 py-10 text-center">
       <p className="text-panel font-semibold text-ink-900">{title}</p>
-      <p className="mx-auto mt-2 max-w-prose text-sm leading-6 text-ink-700">{body}</p>
+      <p className="mx-auto mt-2 max-w-prose text-body text-ink-700">{body}</p>
       {action === undefined ? null : <div className="mt-5 flex justify-center">{action}</div>}
     </Panel>
   )
@@ -553,7 +559,7 @@ export function ContributorLink({
  * Before this existed, `const INPUT = 'mt-1 block w-full rounded-control …'` was written out
  * seven times — in `contribute.tsx`, `safety.tsx`, `structure.tsx`, the changes page, the
  * create-route page and both admin pages — and they had already drifted: some `px-2 py-1.5`,
- * some `px-3 py-2`, some `text-xs` labels and some `text-sm`. That is the same failure the
+ * some `px-3 py-2`, some `text-micro` labels and some `text-body`. That is the same failure the
  * panel and button primitives were introduced to fix, one layer down, and it shows up where
  * it matters most: the contribution forms are the surfaces a contributor looks at longest.
  *
@@ -564,7 +570,7 @@ export function ContributorLink({
 export type FieldSize = 'default' | 'compact'
 
 export function inputClass(size: FieldSize = 'default', className = ''): string {
-  const sizing = size === 'compact' ? 'px-2 py-1.5' : 'px-3 py-2'
+  const sizing = size === 'compact' ? 'min-h-9 px-2 py-1' : 'min-h-11 px-3 py-2'
   /*
    * `vx-field` carries nothing for an `<input>` or a `<textarea>` — Phase 12G.
    *
@@ -577,11 +583,11 @@ export function inputClass(size: FieldSize = 'default', className = ''): string 
    * The selector needs an element **and** a class to outweigh Tailwind's `px-3`, which is why
    * this is a marker class rather than a bare `select` rule.
    */
-  return `vx-field mt-1 block w-full rounded-control border border-hairline bg-surface ${sizing} text-sm text-ink-900 ${className}`
+  return `vx-field mt-1 block w-full rounded-control border border-control bg-surface ${sizing} text-body text-ink-900 ${className}`
 }
 
 export function labelClass(size: FieldSize = 'default'): string {
-  return `block ${size === 'compact' ? 'text-meta' : 'text-sm'} text-ink-700`
+  return `block ${size === 'compact' ? 'text-meta' : 'text-body'} font-medium text-ink-900`
 }
 
 /**
@@ -612,7 +618,7 @@ export function FormField({
       {label}
       {children}
       {hint === undefined ? null : (
-        <span className="mt-1 block text-meta leading-5 text-ink-500">{hint}</span>
+        <span className="mt-1 block text-meta text-ink-500">{hint}</span>
       )}
     </label>
   )
@@ -635,7 +641,7 @@ export function FormFieldset({
   return (
     <fieldset className={className}>
       <legend className={labelClass(size)}>{legend}</legend>
-      {hint === undefined ? null : <p className="mt-1 text-meta leading-5 text-ink-500">{hint}</p>}
+      {hint === undefined ? null : <p className="mt-1 text-meta text-ink-500">{hint}</p>}
       <div className="mt-2">{children}</div>
     </fieldset>
   )
@@ -743,11 +749,11 @@ export function NumberedFlow({
             <li key={stage.title} className="flex min-w-48 flex-1 items-start gap-3">
               <FlowNumber n={index + 1} here={here} />
               <div className="min-w-0">
-                <p className={`text-sm ${here ? 'font-semibold text-ink-900' : 'text-ink-700'}`}>
+                <p className={`text-body ${here ? 'font-semibold text-ink-900' : 'text-ink-700'}`}>
                   {stage.title}
                 </p>
                 {stage.body === undefined ? null : (
-                  <p className="mt-0.5 text-meta leading-5 text-ink-500">{stage.body}</p>
+                  <p className="mt-0.5 text-meta text-ink-500">{stage.body}</p>
                 )}
               </div>
             </li>
@@ -763,9 +769,9 @@ export function NumberedFlow({
         <li key={stage.title} className="flex items-start gap-3">
           <FlowNumber n={index + 1} here={current === index + 1} />
           <div className="min-w-0">
-            <p className="text-sm font-medium text-ink-900">{stage.title}</p>
+            <p className="text-body font-medium text-ink-900">{stage.title}</p>
             {stage.body === undefined ? null : (
-              <p className="mt-0.5 text-meta leading-5 text-ink-700">{stage.body}</p>
+              <p className="mt-0.5 text-meta text-ink-700">{stage.body}</p>
             )}
           </div>
         </li>
@@ -814,7 +820,7 @@ export function GuidanceList({
   return (
     <ul className={`space-y-2 ${className}`}>
       {lines.map((line) => (
-        <li key={line} className="flex items-start gap-2.5 text-meta leading-5 text-ink-700">
+        <li key={line} className="flex items-start gap-2.5 text-meta text-ink-700">
           <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand-500" />
           <span>{line}</span>
         </li>
@@ -852,10 +858,10 @@ export function FactList({
       <dl className={`space-y-3 ${className}`}>
         {facts.map((fact, index) => (
           <div key={index}>
-            <dt className="text-micro font-medium tracking-wide text-ink-500 uppercase">
+            <dt className="text-meta text-ink-500">
               {fact.label}
             </dt>
-            <dd className="mt-0.5 text-sm leading-6 text-ink-900">{fact.value}</dd>
+            <dd className="mt-0.5 text-body text-ink-900">{fact.value}</dd>
           </div>
         ))}
       </dl>
@@ -938,9 +944,9 @@ export function ChoiceGrid({
             className="mt-0.5 shrink-0"
           />
           <span className="min-w-0">
-            <span className="block text-sm font-medium text-ink-900">{choice.title}</span>
+            <span className="block text-body font-medium text-ink-900">{choice.title}</span>
             {choice.description === undefined ? null : (
-              <span className="mt-0.5 block text-meta leading-5 text-ink-500">
+              <span className="mt-0.5 block text-meta text-ink-500">
                 {choice.description}
               </span>
             )}

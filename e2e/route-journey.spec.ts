@@ -47,9 +47,9 @@ test.describe('anonymous reading journey', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
     // 2. Search — reached by acting, not by browsing (§8.1)
-    await page.getByRole('link', { name: /find my route/i }).click()
-    await expect(page).toHaveURL(/\/en\/routes$/)
-    await expect(page.getByRole('heading', { name: /find a route/i })).toBeVisible()
+    await page.getByRole('button', { name: /find a route/i }).click()
+    await expect(page).toHaveURL(/\/en\/routes(\?|$)/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Routes' })).toBeVisible()
     // 3. Ribbons — each result is the route compressed, drawn by the renderer
     /**
      * **The first result, whichever route that is.**
@@ -61,19 +61,20 @@ test.describe('anonymous reading journey', () => {
      * what this step actually claims is *that a ribbon opens its own road*, and that is
      * better proved against an arbitrary result than a chosen one.
      *
-     * The title is carried from the ribbon to the road, so the assertion is that they match,
-     * not that either equals some particular string.
+     * The address and the destination are carried from the ribbon to the road, so the assertion
+     * is that they match, not that either equals some particular string.
      */
     const firstRoute = page.locator('main ul li a').first()
     await expect(firstRoute).toBeVisible()
     await expect(firstRoute.getByRole('img').first()).toBeVisible()
 
-    const routeTitle = (await firstRoute.locator('h3').innerText()).trim()
+    const destination = (await firstRoute.locator('h2').innerText()).trim()
+    const address = await firstRoute.getAttribute('href')
 
     // 4. Road — the ribbon unfolds into the same object, not a disconnected page
     await firstRoute.click()
-    await expect(page).toHaveURL(/\/en\/routes\/[^/]+$/)
-    await expect(page.getByRole('heading', { level: 1, name: routeTitle })).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`${address}$`))
+    await expect(page.locator('[data-route-bar]')).toContainText(destination)
     // The visible road only: Phase 12 renders a narrow and a wide density and hides one.
     await expect(page.locator('svg[data-route-visual="road"]:visible')).toBeVisible()
 
@@ -90,12 +91,11 @@ test.describe('anonymous reading journey', () => {
 
     // 6. Field — the smallest community-maintained unit, under a heading that says who is
     // making the claim. Provenance is a group heading rather than a per-row badge (Phase 6).
-    await expect(page.getByText(/information in/i)).toBeVisible()
+    await expect(page.locator('#route-step-info')).toBeVisible()
     await expect(page.getByRole('heading', { name: /from the community/i })).toBeVisible()
 
     // Collapsing returns to the visual journey (§8.3).
-    // The whole step row is the link, so its accessible name is the row text, not just 'Close'.
-    await page.getByRole('link', { name: /close/i }).first().click()
+    await page.getByRole('link', { name: 'Back to the route' }).click()
     await expect(page).toHaveURL(/\/en\/routes\/[^/?]+$/)
   })
 
@@ -115,7 +115,7 @@ test.describe('anonymous reading journey', () => {
     // The visible road only: Phase 12 renders a narrow and a wide density and hides one.
     await expect(page.locator('svg[data-route-visual="road"]:visible')).toBeVisible()
     await page.getByRole('link', { name: /open this step/i }).first().click()
-    await expect(page.getByText(/information in/i)).toBeVisible()
+    await expect(page.locator('#route-step-info')).toBeVisible()
 
     // The trust surface must survive too. A student on a slow phone should still be able to
     // see that a route has not been checked by anyone — every disclosure is a <details>.
@@ -132,6 +132,17 @@ test.describe('anonymous reading journey', () => {
     if ((page.viewportSize()?.width ?? 0) < 768) {
       const bar = page.getByRole('navigation', { name: 'Main sections' })
       await expect(bar).toBeVisible()
+      // While one page changes into the next the browser takes no taps at all, so the tap waits
+      // for the change to end, as a reader's does.
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            document
+              .getAnimations()
+              .every(({ effect }) => !(effect as KeyframeEffect).pseudoElement?.startsWith('::view-transition')),
+          ),
+        )
+        .toBe(true)
       await bar.getByRole('link', { name: /my journey/i }).click()
       await expect(page).toHaveURL(/\/en\/journeys$/)
     }
@@ -218,7 +229,7 @@ test.describe('the trust surface is legible to a reader', () => {
 
     // Official comes first. A reader scanning downward meets the authoritative claim before
     // the anecdote, never the other way round (FR-33, FR-54, invariant 11).
-    const headings = await page.getByRole('heading', { level: 4 }).allInnerTexts()
+    const headings = await page.getByRole('heading', { level: 3 }).allInnerTexts()
     const officialAt = headings.findIndex((h) => /official and institutional/i.test(h))
     const communityAt = headings.findIndex((h) => /from the community/i.test(h))
     expect(officialAt).toBeGreaterThanOrEqual(0)
@@ -226,7 +237,7 @@ test.describe('the trust surface is legible to a reader', () => {
 
     // FR-81: the programme-scoped claim says so; the route-wide one beside it does not
     // shout. Both are official, so only scope distinguishes them.
-    await expect(page.getByText(/applies only to/i).first()).toBeVisible()
+    await expect(page.getByText(/for this programme only/i).first()).toBeVisible()
 
     // FR-64: an external link shows the host it will actually visit.
     await expect(page.getByText(/goes to/i).first()).toBeVisible()
@@ -255,7 +266,7 @@ test.describe('the trust surface is legible to a reader', () => {
 
     // A new route shows its maturity honestly rather than hiding it (FR-74).
     await expect(page.getByText(/experimental/i).first()).toBeVisible()
-    await expect(page.getByText(/read this route with care/i)).toBeVisible()
+    await expect(page.getByText(/before you rely on this route/i)).toBeVisible()
 
     const body = (await page.locator('body').innerText()).toLowerCase()
     expect(body).not.toMatch(/(?<!un)verified/)
@@ -267,7 +278,7 @@ test.describe('the trust surface is legible to a reader', () => {
     await page.goto(ROUTE_URL)
     // What the route itself says about its own standing.
     await expect(page.getByText(/experimental/i).first()).toBeVisible()
-    await expect(page.getByText(/read this route with care/i)).toBeVisible()
+    await expect(page.getByText(/before you rely on this route/i)).toBeVisible()
 
     /**
      * And the same standing on the ribbon that leads there.

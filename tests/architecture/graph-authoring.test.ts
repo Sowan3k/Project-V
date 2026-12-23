@@ -218,7 +218,7 @@ describe('the forbidden shortcuts are still forbidden', () => {
     // CLAUDE.md §7.1: a short transient action is a disclosure, never a page transition. The
     // controls render inside the route page, and no new route segment was added for them.
     expect(read('src/app/[locale]/routes/[slug]/page.tsx')).toContain('MaintainRoad')
-    expect(stripComments(read('src/components/structure.tsx'))).toContain('<details')
+    expect(stripComments(read('src/components/structure.tsx'))).toContain('<Disclosure')
   })
 
   it('works without JavaScript — plain forms posting to server actions', () => {

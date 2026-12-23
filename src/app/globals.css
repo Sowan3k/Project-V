@@ -1,31 +1,16 @@
 @import 'tailwindcss';
 
 /*
- * The design system — Phase 12B.
+ * The design system: every colour, size, radius, shadow and curve the product uses.
  *
- * Visual direction (CLAUDE.md §8.5): white and light backgrounds, generous whitespace,
- * navy/blue brand, pastel category accents, rounded panels, subtle borders, very light
- * shadows. Strong hierarchy. No heavy gradients, no generic SaaS-dashboard styling.
- *
- * ═════════════════════════════════════════════════════════════════════════════════════════
- * WHY THIS FILE GREW
- *
- * Through Phase 12 this file held **15 colour tokens and zero typography, spacing, radius or
- * elevation tokens.** Every component therefore invented its own sizes inline, and that is
- * the mechanical reason the product read as a uniform stack of grey cards: with no scale,
- * there is nothing to build hierarchy *out of*. A page whose every element is `text-sm` in a
- * `rounded-xl` box is not badly designed — it is undesigned, and no amount of per-component
- * tuning fixes it, because the next component starts from nothing again.
- *
- * Two of these token groups close decisions CLAUDE.md §11 had left open since Phase 0. That
- * was correct while nothing needed them; every mockup needs them, so they are decided here
- * and recorded there rather than improvised per component.
- * ═════════════════════════════════════════════════════════════════════════════════════════
+ * Components take their values from here and never write their own, so one edit moves the
+ * whole product. Sizes for headings scale with the window. Shadows separate layers and stay
+ * light. Motion is short, settles with a small overshoot, and stops for reduced motion.
  */
 @theme {
   /* ── Typefaces ─────────────────────────────────────────────────────────────────────────
    *
-   * Loaded and self-hosted by `next/font` in `[locale]/layout.tsx`, which sets the two
+   * Loaded and self-hosted by `next/font` in `[locale]/layout.tsx`, which sets the three
    * variables below on `<html>`. The fallbacks are not decoration: if the font files fail —
    * a blocked CDN at build time, a stripped subset — the page must still be readable in
    * something sane rather than in whatever the browser calls "sans-serif".
@@ -33,73 +18,59 @@
    * `--font-bengali` is applied by the `font-bengali` utility, which belongs on every element
    * carrying `lang="bn"`. Latin families almost never cover the script, so without it the
    * brand wordmark renders in a device default that differs on every platform.
+   *
+   * `--font-display` sets the large English text. The rule after this block gives it to the
+   * section, title and display sizes, so a page never has to ask for it.
    */
   --font-sans:
     var(--font-interface), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-bengali:
-    var(--font-bengali-face), 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
+    var(--font-bengali-face), 'Noto Sans Bengali', 'Hind Siliguri', ui-sans-serif, sans-serif;
+  --font-display: var(--font-display-face), ui-serif, Georgia, 'Times New Roman', serif;
 
   /* ── Type scale ────────────────────────────────────────────────────────────────────────
    *
-   * Six steps, named for the job rather than the size, so a heading that needs to get bigger
-   * is one token edit and not a search for every page that happened to use `text-3xl`.
-   *
-   * The ratio is deliberately modest (~1.25). The mockups get their hierarchy mostly from
-   * weight, colour and space — a large display size beside small dense panels — rather than
-   * from dramatic size jumps, and a steep scale on a 360px phone forces the top of the ramp
-   * to wrap awkwardly.
-   *
-   * Tailwind's own `text-xs … text-4xl` still exist and are still fine for one-off tuning;
-   * these are what the shared components use.
+   * Seven steps, named for the job. Reading sizes are fixed; headings grow with the window.
+   * Line height falls as size rises: 1.6 for reading, 1.08 for the headline.
    */
-  --text-micro: 0.6875rem; /* 11px — chip text, table meta, ordinals */
+  --text-micro: 0.8125rem; /* 13px: the smallest text anywhere */
   --text-micro--line-height: 1.45;
-  --text-meta: 0.8125rem; /* 13px — secondary lines, captions, timestamps */
+  --text-meta: 0.875rem; /* 14px: secondary lines */
   --text-meta--line-height: 1.5;
-  --text-panel: 0.9375rem; /* 15px — panel headings, emphasised body */
-  --text-panel--line-height: 1.45;
-  --text-section: 1.25rem; /* 20px — section headings within a page */
-  --text-section--line-height: 1.3;
-  --text-title: 1.75rem; /* 28px — the page's subject */
-  --text-title--line-height: 1.2;
-  /*
-   * 52px from Phase 12K, up from 40. The hero is the only place entitled to this step, and
-   * at 40 it was two steps from the page title rather than a different order of thing —
-   * presence from type costs nothing and was being left on the table.
-   */
-  --text-display: 3.25rem; /* 52px — the landing hero, and nothing else */
-  --text-display--line-height: 1.1;
+  --text-body: 1rem; /* 16px: reading text */
+  --text-body--line-height: 1.6;
+  --text-panel: clamp(1.0625rem, 1.02rem + 0.2vw, 1.25rem);
+  --text-panel--line-height: 1.4;
+  --text-section: clamp(1.3125rem, 1.2rem + 0.5vw, 1.75rem);
+  --text-section--line-height: 1.25;
+  --text-title: clamp(1.625rem, 1.4rem + 1vw, 2.5rem);
+  --text-title--line-height: 1.15;
+  --text-display: clamp(2.25rem, 1.6rem + 2.9vw, 4.5rem);
+  --text-display--line-height: 1.08;
 
-  /* ── Shape ─────────────────────────────────────────────────────────────────────────────
-   *
-   * Two radii, because the mockups use two: a generous one for panels and a tighter one for
-   * the controls inside them. A single radius everywhere is what makes an interface read as
-   * one undifferentiated field of boxes.
-   */
-  --radius-panel: 0.875rem; /* 14px — panels, cards, ribbons */
-  --radius-control: 0.5rem; /* 8px — buttons, inputs, chips */
+  /* ── Shape: a wide radius for panels, a tighter one for the controls inside them. Where a
+     browser can draw a continuous corner, the rule after this block widens both to match. ── */
+  --radius-panel: 1.125rem; /* 18px: panels */
+  --radius-control: 0.625rem; /* 10px: buttons, inputs, chips */
 
-  /* ── Elevation ─────────────────────────────────────────────────────────────────────────
-   *
-   * "Very light shadows" (§8.5.5). These are separation, not depth: a panel lifts off the
-   * page just enough to have an edge, and `raised` is for the one thing on a screen that is
-   * genuinely floating. Anything heavier turns into the SaaS dashboard §8.5 warns against.
-   */
-  --shadow-panel: 0 1px 2px 0 oklch(0.24 0.03 258 / 0.04), 0 1px 3px 0 oklch(0.24 0.03 258 / 0.06);
+  /* ── Elevation: one light, above. Each layer doubles the last and is pulled in by half its
+     blur, so the shade stays tight under the edge and never spreads into a haze. ── */
+  --shadow-panel:
+    0 1px 1px -0.5px oklch(0.23 0.05 268 / 0.045),
+    0 3px 3px -1.5px oklch(0.23 0.05 268 / 0.045),
+    0 6px 6px -3px oklch(0.23 0.05 268 / 0.045);
   --shadow-raised:
-    0 4px 12px -2px oklch(0.24 0.03 258 / 0.08), 0 2px 6px -2px oklch(0.24 0.03 258 / 0.06);
-  /*
-   * A third step, added in Phase 12K for the one element on a page that is primary.
-   * Two elevations meant every panel carried the same weight and nothing led the eye —
-   * which is most of what "flat" describes. Still soft and still low-opacity: §8.5.5 asks
-   * for very light shadows and this is a wider, deeper spread rather than a darker one.
-   */
-  --shadow-hero:
-    0 24px 48px -24px oklch(0.24 0.03 258 / 0.18), 0 8px 20px -12px oklch(0.24 0.03 258 / 0.1),
-    0 2px 6px -2px oklch(0.24 0.03 258 / 0.06);
+    0 1px 1px -0.5px oklch(0.23 0.05 268 / 0.045),
+    0 3px 3px -1.5px oklch(0.23 0.05 268 / 0.045),
+    0 6px 6px -3px oklch(0.23 0.05 268 / 0.045),
+    0 12px 12px -6px oklch(0.23 0.05 268 / 0.045),
+    0 24px 24px -12px oklch(0.23 0.05 268 / 0.045);
 
-  --color-ink-900: oklch(0.24 0.03 258);
-  --color-ink-700: oklch(0.42 0.02 258);
+  /* The same light on something set into the page. */
+  --shadow-sunk: inset 0 1px 2px oklch(0.23 0.05 268 / 0.1), inset 0 3px 5px -3px oklch(0.23 0.05 268 / 0.14);
+
+  --color-ink-900: oklch(0.23 0.05 268);
+  --color-ink-700: oklch(0.4 0.045 268);
   /*
    * Darkened from L=0.58 to L=0.55 in Phase 12, and the reason is measured rather than felt.
    *
@@ -113,13 +84,13 @@
    * ever placed on. `scripts/contrast.mjs` recomputes every pair and a test fails the build
    * if any text token drops below AA.
    */
-  --color-ink-500: oklch(0.55 0.015 258);
+  --color-ink-500: oklch(0.49 0.035 268);
 
-  --color-brand-900: oklch(0.31 0.08 258);
-  --color-brand-700: oklch(0.44 0.11 256);
+  --color-brand-900: oklch(0.27 0.105 268);
+  --color-brand-700: oklch(0.45 0.195 265);
   /* Same correction, same reason. Used for borders and tints today; a token that only
      passes AA by not being used as text is a trap for the next person who uses it. */
-  --color-brand-500: oklch(0.55 0.13 254);
+  --color-brand-500: oklch(0.53 0.19 264);
   /*
    * The brand tint — added in Phase 12B, and it is a repair rather than a new idea.
    *
@@ -151,9 +122,14 @@
    */
   --color-brand-50: oklch(0.978 0.01 254);
 
+  /* The one warm note against the indigo. Chrome only, and always under dark ink. */
+  --color-accent: oklch(0.82 0.16 80);
+
   --color-surface: oklch(1 0 0);
-  --color-surface-muted: oklch(0.985 0.003 258);
-  --color-hairline: oklch(0.91 0.006 258);
+  /* Form control edges. A hairline is 1.3:1 on white; WCAG 1.4.11 asks 3:1 of a control. */
+  --color-control: oklch(0.61 0.03 268);
+  --color-surface-muted: oklch(0.962 0.014 268);
+  --color-hairline: oklch(0.885 0.018 268);
 
   /*
    * ONE attention colour, shared by every caution — Phase 6.
@@ -168,7 +144,7 @@
    * removing all colour would lose nothing but emphasis.
    */
   --color-caution-900: oklch(0.42 0.09 62);
-  --color-caution-500: oklch(0.7 0.14 68);
+  --color-caution-500: oklch(0.64 0.15 58);
   --color-caution-50: oklch(0.975 0.022 82);
 
   /* ── The six step categories ───────────────────────────────────────────────────────────
@@ -202,29 +178,29 @@
    * Recomputed by `tests/architecture/presentation.test.ts` on every commit, reading these
    * values out of this file, so a later adjustment cannot quietly drop one below AA.
    */
-  --color-cat-documents-ink: oklch(0.46 0.139 272);
-  --color-cat-documents-line: oklch(0.62 0.159 272);
-  --color-cat-documents-fill: oklch(0.965 0.016 272);
+  --color-cat-documents-ink: oklch(0.4 0.192 267.6);
+  --color-cat-documents-line: oklch(0.431 0.192 267.6);
+  --color-cat-documents-fill: oklch(0.945 0.025 267.6);
 
-  --color-cat-language-ink: oklch(0.46 0.08 212);
-  --color-cat-language-line: oklch(0.62 0.108 212);
-  --color-cat-language-fill: oklch(0.965 0.027 212);
+  --color-cat-language-ink: oklch(0.44 0.076 214.2);
+  --color-cat-language-line: oklch(0.554 0.09 214.2);
+  --color-cat-language-fill: oklch(0.945 0.03 214.2);
 
-  --color-cat-admission-ink: oklch(0.46 0.121 152);
-  --color-cat-admission-line: oklch(0.62 0.159 152);
-  --color-cat-admission-fill: oklch(0.965 0.027 152);
+  --color-cat-admission-ink: oklch(0.43 0.085 167.7);
+  --color-cat-admission-line: oklch(0.643 0.127 167.7);
+  --color-cat-admission-fill: oklch(0.945 0.03 167.7);
 
-  --color-cat-funding-ink: oklch(0.46 0.097 75);
-  --color-cat-funding-line: oklch(0.62 0.13 75);
-  --color-cat-funding-fill: oklch(0.965 0.027 75);
+  --color-cat-funding-ink: oklch(0.45 0.103 61.4);
+  --color-cat-funding-line: oklch(0.648 0.149 61.4);
+  --color-cat-funding-fill: oklch(0.945 0.03 61.4);
 
-  --color-cat-immigration-ink: oklch(0.46 0.139 22);
-  --color-cat-immigration-line: oklch(0.62 0.159 22);
-  --color-cat-immigration-fill: oklch(0.965 0.017 22);
+  --color-cat-immigration-ink: oklch(0.42 0.165 14.7);
+  --color-cat-immigration-line: oklch(0.472 0.173 14.7);
+  --color-cat-immigration-fill: oklch(0.945 0.027 14.7);
 
-  --color-cat-travel-ink: oklch(0.46 0.139 318);
-  --color-cat-travel-line: oklch(0.62 0.159 318);
-  --color-cat-travel-fill: oklch(0.965 0.026 318);
+  --color-cat-travel-ink: oklch(0.45 0.194 300.4);
+  --color-cat-travel-line: oklch(0.603 0.194 300.4);
+  --color-cat-travel-fill: oklch(0.945 0.03 300.4);
 
   /* ── The road surface ──────────────────────────────────────────────────────────────────
    *
@@ -232,7 +208,8 @@
    * centre line — not as connectors between markers. These are the two tones that makes it
    * one object rather than a diagram of one.
    */
-  --color-road-surface: oklch(0.72 0.012 258);
+  --color-road-surface: oklch(0.47 0.035 268);
+  --color-road-edge: oklch(0.27 0.045 268); /* the wall of the channel, and every shade */
   --color-road-line: oklch(0.99 0.002 258);
 
   /*
@@ -280,8 +257,25 @@
    */
 }
 
+/*
+ * Large text takes the display face. It sits in the components layer, so `font-bengali` or
+ * `font-sans` on the same element still wins.
+ */
+@layer components {
+  .text-display,
+  .text-title,
+  .text-section {
+    font-family: var(--font-display);
+  }
+}
+
 :root {
   color-scheme: light;
+  /* Height of the site header, so a workspace can fill the rest of the window. */
+  --shell-header: 4rem;
+  /* A short settle past the end and back. Quick enough to feel like the control answering. */
+  --ease-spring: linear(0, 0.24 9%, 0.72 22%, 0.96 32%, 1.035 42%, 1.04 50%, 1.012 66%, 0.998 80%, 1);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /*
@@ -301,8 +295,33 @@
   }
 }
 
-body {
+html {
+  scroll-padding-top: var(--shell-header);
+}
+
+/* A continuous corner: the curve starts early and has no point where it visibly begins. The same
+   radius looks smaller drawn this way, so both are wider here. */
+@supports (corner-shape: squircle) {
+  :root {
+    --radius-panel: 2.125rem;
+    --radius-control: 1.125rem;
+  }
+
+  .rounded-panel,
+  .rounded-control,
+  .vx-sheet,
+  .vx-workspace-panel,
+  .vx-workspace-sheet {
+    corner-shape: squircle;
+  }
+}
+
+/* On the root and not the body, so the moving flowers can lie between the colour and the page. */
+html {
   background-color: var(--color-surface-muted);
+}
+
+body {
   color: var(--color-ink-900);
 }
 
@@ -324,16 +343,10 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-brand-700);
   outline-offset: 2px;
-  border-radius: 2px;
 }
 
 /* Native SVG links preserve no-JavaScript step navigation. The ring follows the station,
    rather than relying on a browser's inconsistent SVG anchor outline. */
-.route-station-link:hover .route-station-focus,
-.route-station-link:focus-visible .route-station-focus {
-  opacity: 1;
-}
-
 .route-station-link {
   cursor: pointer;
 }
@@ -383,12 +396,20 @@ body {
   navigation: auto;
 }
 
+/* A browser ignores every tap until the whole change is over, so it is over before a thumb can
+   arrive. Without this rule the parts take a quarter of a second. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 150ms;
+}
+
 ::view-transition-old(root) {
   animation: vx-fade-out 90ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 ::view-transition-new(root) {
-  animation: vx-rise-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: vx-rise-in 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes vx-fade-out {
@@ -431,43 +452,12 @@ body {
 }
 
 @keyframes vx-enter {
+  /* A fade in place: a page that slides moves the thing a reader is about to press. */
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
 }
 
-/*
- * Tiles react to the mouse — ribbons, destination links, step-index rows, choice cards.
- *
- * A 1px lift and a shadow, and the shadow is the part doing the work: §8.5.5 asks for "very
- * light shadows" and warns against decorative excess, so the resting state stays flat and only
- * the hovered tile gains depth. `translateY(-1px)` is small enough that a row of them does not
- * appear to wobble as the pointer crosses.
- *
- * `:focus-within` is included on purpose. A keyboard user tabbing through a list of routes
- * should get the same signal a mouse user gets from hovering; leaving it to `:hover` alone is
- * how an interface ends up feeling dead to everyone not using a pointer.
- */
-.vx-tile {
-  transition:
-    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 160ms ease;
-}
-
-.vx-tile:hover,
-.vx-tile:focus-within {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-raised);
-}
-
-/* Pressed. The lift collapses, which is what a real button does. */
-.vx-tile:active {
-  transform: translateY(0);
-  box-shadow: var(--shadow-panel);
-  transition-duration: 60ms;
-}
 
 /*
  * Controls acknowledge the press.
@@ -514,34 +504,59 @@ a[class*='rounded-control']:active {
   background-size: 100% 1px;
 }
 
-/*
- * A road station lifts very slightly under the pointer.
- *
- * The station already gains a focus ring on hover and focus (see `.route-station-focus` above);
- * this adds the physical cue that it is a thing you can open. Kept to half a pixel of scale
- * because a station is drawn inside an SVG viewBox and a larger transform would visibly break
- * its alignment with the road beneath it.
- */
-.route-station-link {
-  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+/* A stage answers the pointer: its box fills, and its number settles forward. */
+.route-station-hit {
+  transition: fill 140ms ease;
+}
+
+.route-station-mark {
+  transition: transform 320ms var(--ease-spring);
   transform-box: fill-box;
   transform-origin: center;
 }
 
-.route-station-link:hover {
-  transform: scale(1.015);
+.route-stage-card {
+  transition: transform 260ms var(--ease-spring);
 }
 
-/*
- * Disclosure contents open rather than snap.
- *
- * `interpolate-size` plus a height transition is what makes `<details>` animate at all without
- * script. Where it is unsupported the disclosure opens instantly, exactly as it does today.
- */
-@media (prefers-reduced-motion: no-preference) {
-  details[open] > summary ~ * {
-    animation: vx-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+@media (hover: hover) {
+  .route-station-link:hover .route-stage-card {
+    transform: translateY(-3px);
   }
+
+  .route-station-link:not([aria-current]):hover .route-station-hit {
+    stroke: var(--color-brand-500);
+  }
+}
+
+.route-station-link:hover .route-station-mark {
+  transform: scale(1.14);
+}
+
+.route-station-link:focus-visible {
+  outline: none;
+}
+
+.route-station-link:focus-visible .route-station-hit {
+  stroke: var(--color-brand-700);
+  stroke-width: 3;
+}
+
+/* The stretch between two stages leads somewhere, and shows it. */
+.route-road-link path {
+  transition: stroke 140ms ease;
+}
+
+.route-road-link:hover path {
+  stroke: color-mix(in oklab, var(--color-brand-500) 22%, transparent);
+}
+
+.route-segment-link {
+  transition: opacity 140ms ease;
+}
+
+[data-field-overview]:hover .route-segment-link:not(:hover) {
+  opacity: 0.55;
 }
 
 /*
@@ -556,344 +571,13 @@ a[class*='rounded-control']:active {
   }
 }
 
-/* ══════════════════════════════════════════════════════════════════════════════════════════
-   Depth — Phase 12K
-   ══════════════════════════════════════════════════════════════════════════════════════════
-
-   Owner, 2026-09-07: "the entire project looks very flat by looks… i am looking for a good hero
-   section, where people usually land first."
-
-   **The cause was in our own guidance, not in the execution.** CLAUDE.md §8.5.5 asks for white
-   and light backgrounds, subtle borders and "very light shadows", and warns against heavy
-   gradients and decorative excess. Followed literally, every instruction in it pushes toward
-   less — and what you get is a page that is correct and has no presence.
-
-   §8.5.5 now carries the amendment this phase is built on: **restraint is about not adding
-   decoration, not about refusing depth.** A ground can be layered, one element on a page may
-   be primary, and this product's own metaphor is allowed to move.
-
-   Everything below is CSS. No JavaScript, no dependency, no GPU, no bundle — and all of the
-   motion is off under `prefers-reduced-motion`.
-   ══════════════════════════════════════════════════════════════════════════════════════════ */
-
-/*
- * A layered ground, rather than flat white.
- *
- * Two very wide, very low-chroma washes at the brand hue, placed off the top corners so the
- * hero sits in light rather than on paper. `oklch` with an alpha, so both resolve against
- * whatever `--color-surface-muted` is and neither can drift from the palette.
- *
- * Chroma is deliberately about a tenth of what a category fill carries. This is the line
- * §8.5.5 draws between depth and decoration: a reader should not be able to name the colour,
- * only notice that the corner is not the same white as the middle. It also costs nothing in
- * contrast, because nothing is read against the extremes.
- */
-.vx-ground {
-  background-color: var(--color-surface-muted);
-  background-image:
-    radial-gradient(70rem 40rem at 12% -18%, oklch(0.62 0.13 254 / 0.09), transparent 60%),
-    radial-gradient(60rem 38rem at 92% -12%, oklch(0.62 0.1 212 / 0.07), transparent 62%);
-  background-repeat: no-repeat;
-}
-
-/*
- * Elevation that means something.
- *
- * Every panel in the product carries `--shadow-panel`, so nothing reads as primary — which is
- * most of what "flat" describes. The hero illustration is the one element on the landing page
- * entitled to say *look here*, so it gets a deeper, softer lift and everything else stays
- * exactly as it was. One element, one page.
- */
-.vx-hero-panel {
-  box-shadow: var(--shadow-hero);
-}
-
-/* ── The road draws itself in ─────────────────────────────────────────────────────────────
-
-   The single thing on this page that no competitor's homepage can have, because it is this
-   product's own metaphor rather than a generic effect: the road builds, then the stages land
-   on it in order.
-
-   **It is presentation, not renderer logic** (invariant 24). The renderer emits the same SVG it
-   emits everywhere; this stylesheet animates it from outside, scoped to one wrapper class that
-   only the landing illustration carries. Nothing in `src/renderer/**` knows this exists, and
-   the same component on any other page draws statically.
-
-   `stroke-dasharray` is set to a length comfortably longer than any connector in the compact
-   density, so the dash covers the whole path and the offset animation reveals it. A path
-   shorter than the value simply finishes early, which is why no per-path measurement — and so
-   no script — is needed. */
-
-@media (prefers-reduced-motion: no-preference) {
-  .vx-draw svg [data-route-layer='road'] path,
-  .vx-draw svg path[stroke-dasharray] {
-    stroke-dasharray: 600;
-    stroke-dashoffset: 600;
-    animation: vx-draw-road 1100ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
-  }
-
-  /*
-   * The stages land after the road that carries them, in order, one short beat apart.
-   * `g` children of the visual are the station groups; six of them at 70ms each is under half
-   * a second in total, which is the difference between a page that assembles itself and a page
-   * that makes somebody wait.
-   */
-  .vx-draw svg > g {
-    animation: vx-station-in 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  }
-  .vx-draw svg > g:nth-of-type(1) {
-    animation-delay: 300ms;
-  }
-  .vx-draw svg > g:nth-of-type(2) {
-    animation-delay: 370ms;
-  }
-  .vx-draw svg > g:nth-of-type(3) {
-    animation-delay: 440ms;
-  }
-  .vx-draw svg > g:nth-of-type(4) {
-    animation-delay: 510ms;
-  }
-  .vx-draw svg > g:nth-of-type(5) {
-    animation-delay: 580ms;
-  }
-  .vx-draw svg > g:nth-of-type(6) {
-    animation-delay: 650ms;
-  }
-  .vx-draw svg > g:nth-of-type(n + 7) {
-    animation-delay: 720ms;
-  }
-}
-
-@keyframes vx-draw-road {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes vx-station-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-/*
- * The Bengali wordmark as a graphic element.
- *
- * §8.5.6 asks for "Bengali identity, English interface", and the identity half was one line of
- * 20px text above a 40px heading — outweighed by the thing it is supposed to introduce. Here
- * it is set at display size in the brand colour, with a rule beneath it, so the first thing a
- * Bangladeshi visitor sees is their own script rather than an English headline with a caption.
- *
- * Kept in `--color-brand-900` (L=0.31) rather than a lighter brand tone: it is large text, but
- * it is also the product's name, and a name should be as readable as body copy.
- */
-.vx-wordmark {
-  position: relative;
-  padding-bottom: 0.6rem;
-}
-
-.vx-wordmark::after {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0;
-  bottom: 0;
-  width: 3.5rem;
-  height: 2px;
-  border-radius: 2px;
-  background-image: linear-gradient(to right, var(--color-brand-700), oklch(0.62 0.13 254 / 0));
-}
-
-/* ══════════════════════════════════════════════════════════════════════════════════════════
-   The pointer glow — Phase 12L
-   ══════════════════════════════════════════════════════════════════════════════════════════
-
-   A soft light behind the pointer. The component writes `--x` and `--y` on pointermove and
-   nothing else happens in JavaScript — the easing, the fade and the blend are all here, so a
-   mouse move costs one style write rather than a React render or an animation frame.
-
-   It sits *behind* the real cursor and never replaces it. The reference implementation set
-   `cursor: none`, which takes away a large or high-contrast pointer somebody configured
-   because they cannot reliably find a normal one.
-   ══════════════════════════════════════════════════════════════════════════════════════════ */
-
-.vx-pointer-glow {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 0;
-  width: 26rem;
-  height: 26rem;
-  pointer-events: none;
-  opacity: 0;
-  /* Translated from the top-left corner, so the light is centred on the pointer. */
-  transform: translate3d(calc(var(--x, 50vw) - 13rem), calc(var(--y, 50vh) - 13rem), 0);
-  background: radial-gradient(
-    closest-side,
-    oklch(0.62 0.13 254 / 0.16),
-    oklch(0.62 0.13 254 / 0.06) 45%,
-    transparent 70%
-  );
-  /*
-   * The trail. A transform transition is what gives the light its weight — it arrives a beat
-   * after the pointer rather than being welded to it, which is the whole effect. 420ms is slow
-   * enough to read as a follow and fast enough not to feel broken.
-   */
-  transition:
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 300ms ease;
-  will-change: transform;
-}
-
-.vx-pointer-glow[data-visible] {
-  opacity: 1;
-}
-
-/*
- * Never over content. `z-index: 0` and a stacking context on the shell keep the light behind
- * every panel, so it lights the page rather than washing over the words on it — which is also
- * why no contrast figure anywhere changes.
- */
-@media (prefers-reduced-motion: reduce), (pointer: coarse) {
-  .vx-pointer-glow {
-    display: none;
-  }
-}
-
-/* ══════════════════════════════════════════════════════════════════════════════════════════
-   Buttons with a surface — Phase 12M
-   ══════════════════════════════════════════════════════════════════════════════════════════
-
-   Owner: "the buttons are also boring… check if anyway we can use the previous given chromium
-   button style."
-
-   **What made that reference feel like metal was never the shader.** It was four things a
-   stylesheet does perfectly well: a vertical gradient so the face is lit from above, a hairline
-   highlight along the top edge, a darker edge along the bottom, and a shadow that collapses when
-   the control is pressed. The WebGL was paying for an animated sheen — and a sheen that sweeps
-   on hover is a background-position transition.
-
-   So this is that treatment, in the brand colour rather than black. Chrome-on-white would read
-   as a widget borrowed from somewhere else; the point is for the button to look *made*, not to
-   look like someone else's button.
-
-   No bundle, no GPU, no canvas, and it degrades to a flat fill anywhere gradients are not
-   painted.
-   ══════════════════════════════════════════════════════════════════════════════════════════ */
-
-.vx-btn {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  transition:
-    transform 60ms ease,
-    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 180ms ease;
-}
-
-/*
- * The sheen. A wide, very low-alpha diagonal band parked off the left edge, which slides across
- * on hover. `transform` only, so it composites on the GPU and costs nothing to animate; and it
- * is behind the label because the label must never dip in contrast while it passes.
- */
-.vx-btn::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(105deg, transparent 35%, oklch(1 0 0 / 0.18) 48%, transparent 62%);
-  transform: translateX(-100%);
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.vx-btn:hover::after,
-.vx-btn:focus-visible::after {
-  transform: translateX(100%);
-}
-
-/*
- * Primary: lit from above, a hairline of light along the top edge, a darker seat at the bottom.
- * The two inset shadows are what turn a flat fill into a face — the top one reads as the edge
- * catching light, the bottom as the body of the control below it.
- *
- * Contrast is untouched: white on `--color-brand-700` is what the guard already measures, and
- * the gradient runs between two tones either side of it rather than away from it.
- */
-.vx-btn-primary {
-  background-image: linear-gradient(
-    to bottom,
-    oklch(0.5 0.115 256),
-    var(--color-brand-700) 55%,
-    oklch(0.4 0.1 257)
-  );
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.22),
-    inset 0 -1px 0 0 oklch(0.24 0.03 258 / 0.35),
-    0 1px 2px 0 oklch(0.24 0.03 258 / 0.2),
-    0 4px 10px -4px oklch(0.31 0.08 258 / 0.45);
-}
-
+/* ── Buttons: one flat fill, darker on hover ──────────────────────────────────────────── */
 .vx-btn-primary:hover {
-  filter: brightness(1.06);
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.28),
-    inset 0 -1px 0 0 oklch(0.24 0.03 258 / 0.35),
-    0 2px 4px 0 oklch(0.24 0.03 258 / 0.18),
-    0 10px 20px -8px oklch(0.31 0.08 258 / 0.5);
-}
-
-/* Pressed: the lift collapses and the face seats into its own shadow. */
-.vx-btn:active {
-  transform: translateY(1px);
-  box-shadow:
-    inset 0 2px 4px 0 oklch(0.24 0.03 258 / 0.3),
-    inset 0 1px 0 0 oklch(0.24 0.03 258 / 0.18);
-}
-
-/*
- * Secondary: the same construction at a fraction of the strength. A white face still wants a
- * top highlight and a seated bottom edge, or it reads as a rectangle with a border — which is
- * what it read as before.
- */
-.vx-btn-secondary {
-  background-image: linear-gradient(to bottom, oklch(1 0 0), oklch(0.975 0.003 258));
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.9),
-    0 1px 2px 0 oklch(0.24 0.03 258 / 0.06),
-    0 2px 6px -2px oklch(0.24 0.03 258 / 0.08);
+  background-color: var(--color-brand-900);
 }
 
 .vx-btn-secondary:hover {
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.9),
-    0 2px 4px 0 oklch(0.24 0.03 258 / 0.08),
-    0 8px 16px -6px oklch(0.24 0.03 258 / 0.14);
-}
-
-/* The one control whose consequence differs in kind keeps its own colour and gains the face. */
-.vx-btn-caution {
-  background-image: linear-gradient(
-    to bottom,
-    oklch(0.47 0.1 62),
-    var(--color-caution-900) 55%,
-    oklch(0.36 0.08 60)
-  );
-  box-shadow:
-    inset 0 1px 0 0 oklch(1 0 0 / 0.2),
-    inset 0 -1px 0 0 oklch(0.24 0.03 258 / 0.35),
-    0 1px 2px 0 oklch(0.24 0.03 258 / 0.2),
-    0 4px 10px -4px oklch(0.42 0.09 62 / 0.4);
-}
-
-.vx-btn-caution:hover {
-  filter: brightness(1.06);
-}
-
-/* A reader who asked for less motion gets the surface without the sweep. */
-@media (prefers-reduced-motion: reduce) {
-  .vx-btn::after {
-    display: none;
-  }
+  background-color: var(--color-surface-muted);
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════════════════
@@ -910,8 +594,8 @@ a[class*='rounded-control']:active {
    living outside `globals.css` where no contrast guard can see it and nothing keeps it in step
    with the ink scale — which is exactly the drift the token system exists to prevent.
 
-   So `#6c727b` below is **not a chosen colour**. It is `--color-ink-500`
-   (`oklch(0.55 0.015 258)`) converted to sRGB, and `tests/architecture/presentation.test.ts`
+   So `#586075` below is **not a chosen colour**. It is `--color-ink-500`
+   (`oklch(0.5 0.015 258)`) converted to sRGB, and `tests/architecture/presentation.test.ts`
    recomputes that conversion on every commit and fails if the two ever disagree. Change the
    token and the test tells you this needs regenerating.
 
@@ -925,8 +609,8 @@ select.vx-field {
   /* Room for the arrow, so a long option label never runs underneath it. */
   padding-inline-end: 2rem;
 
-  /* --vx-chevron-ink: #6c727b — see the note above; the test derives this from --color-ink-500. */
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%236c727b' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5'/%3E%3C/svg%3E");
+  /* --vx-chevron-ink: #586075 — see the note above; the test derives this from --color-ink-500. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23586075' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5 12 6.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.625rem center;
   background-size: 1rem 1rem;
@@ -943,4 +627,471 @@ select.vx-field:disabled {
   background-color: var(--color-surface-muted);
   color: var(--color-ink-500);
   cursor: not-allowed;
+}
+
+/* ── The field ────────────────────────────────────────────────────────────────────────── */
+.vx-field-view {
+  cursor: grab;
+  scrollbar-width: thin;
+}
+
+.vx-field-view[data-dragging],
+.vx-field-view[data-dragging] * {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* The overview marks the stages on screen by quieting the rest. */
+[data-field-overview]:has([data-in-view]) [data-step-id] {
+  opacity: 0.35;
+}
+
+[data-field-overview] [data-step-id][data-in-view] {
+  opacity: 1;
+}
+
+/* Zoom buttons need a script; without one they are not offered. */
+@media (scripting: none) {
+  .vx-script {
+    display: none;
+  }
+}
+
+/*
+ * The workspace arranges itself by the shape of the window, not only its width. A wide window
+ * docks the panel beside the field; a tall one (a tablet held upright, half a monitor) docks
+ * it underneath, where a side panel would leave the route a sliver.
+ */
+/* Fixed height only where there is room; otherwise the page scrolls and the panel follows. */
+.vx-workspace {
+  --panel-inline: clamp(22rem, 30vw, 34rem);
+  --panel-block: clamp(18rem, 46dvh, 40rem);
+}
+
+@media (min-width: 48rem) and (min-height: 32rem) {
+  .vx-workspace {
+    height: calc(100dvh - var(--shell-header));
+  }
+}
+
+@media (min-width: 48rem) {
+  .vx-workspace-panel {
+    z-index: 10;
+    overflow-y: auto;
+    margin: 0.75rem;
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-raised);
+    scrollbar-width: thin;
+  }
+}
+
+@media (min-width: 48rem) and (max-aspect-ratio: 1 / 1) {
+  .vx-workspace-panel {
+    flex: 0 0 var(--panel-block);
+    margin-block-start: 0;
+  }
+}
+
+/*
+ * Side by side, the field keeps the whole width and the panel floats over its end. The field
+ * is padded by the panel's width, so every stage can still be brought clear of it.
+ */
+@media (min-width: 48rem) and (min-aspect-ratio: 1 / 1) {
+  .vx-workspace-body {
+    position: relative;
+  }
+
+  .vx-workspace-panel {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: var(--panel-inline);
+  }
+
+  .vx-workspace-body:has(> .vx-workspace-panel) {
+    --panel-clear: calc(var(--panel-inline) + 1.5rem);
+  }
+
+  .vx-workspace-body:has(> .vx-workspace-panel) :is([data-field-overview], [data-field-view]) {
+    padding-inline-end: var(--panel-clear);
+  }
+
+  .vx-workspace-body:has(> .vx-workspace-panel) .vx-field-controls {
+    inset-inline-end: calc(var(--panel-clear) + 0.5rem);
+  }
+}
+
+/* A field that is read as rows lies on a sheet, clear of the panel. The road lies on the ground. */
+@media (min-width: 48rem) {
+  .vx-workspace-sheet {
+    margin: 0.75rem;
+    overflow: hidden;
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
+@media (min-width: 48rem) and (min-aspect-ratio: 1 / 1) {
+  .vx-workspace-body:has(> .vx-workspace-panel) .vx-workspace-sheet {
+    margin-inline-end: var(--panel-clear);
+  }
+}
+
+/* An ordinary page is a sheet of paper on the ground. */
+/* On a phone a sheet is the whole width. From a tablet up it floats, and it reaches out past its
+   own text so that every heading still starts on the same line as the logo above it. */
+.vx-sheet {
+  background-color: var(--color-surface);
+}
+
+@media (min-width: 40rem) {
+  .vx-sheet {
+    --reach: 0.75rem;
+    width: min(100% - 2 * var(--reach), 80rem);
+    margin-block: 1.5rem 2.5rem;
+    margin-inline: var(--reach);
+    padding-inline: calc(2rem - var(--reach));
+    border-radius: var(--radius-panel);
+    outline: 1px solid oklch(0.23 0.05 268 / 0.05);
+    box-shadow: var(--shadow-raised);
+  }
+
+  .vx-sheet[data-sheet='narrow'] {
+    max-width: 50rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .vx-sheet {
+    padding-inline: calc(2.5rem - var(--reach));
+  }
+}
+
+/* The opening band. Its indigo lies under the flowers, and its words keep a plain side. */
+.vx-hero {
+  position: relative;
+  background-image: linear-gradient(90deg, oklch(0.27 0.105 268 / 0.94) 30%, oklch(0.27 0.105 268 / 0.8) 54%, transparent 70%);
+}
+
+.vx-hero::before {
+  position: absolute;
+  inset: 0;
+  z-index: -20;
+  background-color: var(--color-brand-900);
+  content: '';
+}
+
+@media (max-width: 63.99rem) {
+  .vx-hero {
+    background-image: linear-gradient(oklch(0.27 0.105 268 / 0.82), oklch(0.27 0.105 268 / 0.82));
+  }
+}
+
+/* The road on the moving ground: a pale edge keeps every colour of road clear of the flowers,
+   and words outside a card carry their own outline. */
+.vx-road-casing {
+  display: none;
+}
+
+.vx-workspace .vx-road-casing {
+  display: inline;
+}
+
+.vx-workspace .vx-field-text {
+  paint-order: stroke;
+  stroke: var(--color-surface-muted);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
+
+/* The footer's button for the ground. It says what it will do next. */
+[data-ground='paused'] [data-ground-toggle] > :first-child,
+:root:not([data-ground='paused']) [data-ground-toggle] > :last-child {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ground-toggle] {
+    display: none;
+  }
+}
+
+/* A phone on its side, or heavy browser zoom: too short to lock, so the page scrolls. */
+@media (max-height: 32rem) {
+  :root {
+    --shell-header: 3.25rem;
+  }
+}
+
+/* ── Glass ───────────────────────────────────────────────────────────────────────────────
+   Only for layers that really float over moving content: the header, the docked panel, the
+   zoom controls, the phone tab bar, a pinned axis. Blur over a flat page shows nothing.
+   The tint alone keeps text readable where blur is not supported. */
+.vx-glass {
+  background-color: oklch(1 0 0 / 0.94);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .vx-glass {
+    background-color: oklch(1 0 0 / 0.94);
+    backdrop-filter: blur(18px) saturate(1.5);
+  }
+}
+
+/* The same glass in the brand's own indigo, for the header. */
+.vx-glass-deep {
+  background-color: oklch(0.27 0.105 268 / 0.97);
+}
+
+.vx-glass-deep :focus-visible {
+  outline-color: var(--color-accent);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .vx-glass-deep {
+    background-color: oklch(0.27 0.105 268 / 0.97);
+    backdrop-filter: blur(18px) saturate(1.5);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .vx-glass-deep {
+    background-color: var(--color-brand-900);
+    backdrop-filter: none;
+  }
+
+  .vx-glass {
+    background-color: var(--color-surface);
+    backdrop-filter: none;
+  }
+}
+
+/* ── Interaction ─────────────────────────────────────────────────────────────────────────
+   A lift belongs to something you can press. */
+.vx-lift {
+  transition:
+    transform 320ms var(--ease-spring),
+    box-shadow 220ms var(--ease-out-soft),
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+@media (hover: hover) {
+  .vx-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
+.vx-lift:active {
+  transform: scale(0.985);
+  transition-duration: 60ms;
+}
+
+/* ── Scroll and entrance ─────────────────────────────────────────────────────────────────
+   Driven by the scroll position itself, in CSS. Where a browser lacks it, or the reader asked
+   for less motion, everything is simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  .vx-panel-in {
+    animation: vx-panel-in 420ms var(--ease-spring) backwards;
+  }
+
+  /* The band draws itself from the start of the journey to the end. */
+  .vx-draw-across {
+    animation: vx-draw-across 900ms var(--ease-out-soft) backwards;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+
+  @supports (animation-timeline: view()) {
+    .vx-reveal {
+      animation: vx-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+
+    /* The header gains its edge once something has scrolled under it. */
+    .vx-header {
+      animation: vx-header linear both;
+      animation-timeline: scroll();
+      animation-range: 0 4rem;
+    }
+  }
+}
+
+@keyframes vx-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes vx-draw-across {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes vx-reveal {
+  from {
+    transform: translateY(20px);
+  }
+}
+
+@keyframes vx-header {
+  from {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  to {
+    box-shadow: var(--shadow-panel);
+  }
+}
+
+/* Every button answers the press. */
+@media (prefers-reduced-motion: no-preference) {
+  .vx-press {
+    transition:
+      transform 320ms var(--ease-spring),
+      background-color 140ms ease,
+      border-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  .vx-press:active {
+    transform: scale(0.965);
+    transition-duration: 60ms;
+  }
+
+  /* A disclosure opens to its real height where the browser can animate to it. */
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 280ms var(--ease-out-soft),
+      content-visibility 280ms allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* ── How much a field says ───────────────────────────────────────────────────────────────
+   The viewport writes its zoom as --z and names a level. Far away, a stage is a number that
+   keeps its size. At reading distance it is a name and a time. Close up it adds its facts. */
+[data-field-view] {
+  --z: 1;
+}
+
+/* A quiet grid that moves with the road, so a reader feels the field travel under them. */
+@media (min-width: 48rem) {
+  [data-field-view]:has([data-route-visual='road']) {
+    background-image: radial-gradient(circle, oklch(0.27 0.09 268 / 0.16) 1px, transparent 1.4px);
+    background-size: 24px 24px;
+    background-attachment: local;
+  }
+}
+
+.vx-near {
+  display: none;
+}
+
+[data-level='near'] .vx-near {
+  display: inline;
+}
+
+[data-level='far'] .vx-mid {
+  display: none;
+}
+
+[data-level='far'] .vx-steady,
+[data-level='far'] .route-station-link:hover .vx-steady {
+  transform: scale(calc(0.85 / var(--z)));
+}
+
+/* The whole route on one screen sits in the middle of it, with room for its first and last mark. */
+[data-level='far'] [data-field-content] {
+  align-items: center;
+  justify-content: center;
+  padding: calc(1rem / var(--z));
+}
+
+[data-level='far'] [data-route-visual] {
+  overflow: visible;
+}
+
+[data-level='far'] .vx-steady-text {
+  font-size: calc(13px / var(--z));
+}
+
+/* A row picked up to be placed elsewhere rides above the others. */
+[data-sort-handle] {
+  cursor: grab;
+  touch-action: none;
+}
+
+[data-sorting] {
+  position: relative;
+  z-index: 20;
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-raised);
+  border-radius: var(--radius-control);
+}
+
+[data-sorting] [data-sort-handle] {
+  cursor: grabbing;
+}
+
+/* The band is drawn a hair past its frame, so the gaps between stages never chip its ends. */
+.vx-ribbon > svg {
+  width: calc(100% + 2px);
+  margin: -1px;
+}
+
+/* The shade under a stage card, in the same light as every panel. */
+.route-card-ground {
+  filter: drop-shadow(0 1px 1px oklch(0.23 0.05 268 / 0.07))
+    drop-shadow(0 5px 6px oklch(0.23 0.05 268 / 0.06));
+}
+
+/* A number stands on the road: a close shade where it touches and a longer one below. */
+.route-station-rim {
+  filter: drop-shadow(0 1px 1px oklch(0.2 0.05 268 / 0.22)) drop-shadow(0 4px 5px oklch(0.2 0.05 268 / 0.2));
+}
+
+/* Things set into the page: the overview band, a field to type in, the slot a switch slides in. */
+.vx-ribbon {
+  position: relative;
+}
+
+.vx-ribbon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 2px oklch(0.2 0.05 268 / 0.16),
+    inset 0 -1px 1px oklch(0.2 0.05 268 / 0.1);
+}
+
+.vx-field,
+.vx-slot {
+  box-shadow: var(--shadow-sunk);
+}
+
+/* Behind a route or a list the flowers step back, so the work is the strongest thing on screen. */
+.vx-ground {
+  transition: opacity 400ms var(--ease-out-soft);
+}
+
+:root:has(.vx-workspace) .vx-ground {
+  opacity: 0.28;
 }

@@ -83,8 +83,6 @@ test.describe('Phase 16', () => {
     await page.goto('/en/routes?to=IE')
     const busyRow = page.locator('main li').filter({ hasText: `Ribbon twin busy- ${tag}` })
     const quietRow = page.locator('main li').filter({ hasText: `Ribbon twin quiet ${tag}` })
-    // Two placements exist, one per breakpoint range, and CSS shows one of them. Whichever is
-    // visible must carry both facts.
     await expect(busyRow.getByText(/2 following/).filter({ visible: true })).toHaveCount(1)
     await expect(busyRow.getByText(/1 change in 90 days/).filter({ visible: true })).toHaveCount(1)
     // Silent at zero.
@@ -107,9 +105,12 @@ test.describe('Phase 16', () => {
   test('the Changes tab shows the route on a chosen day, by URL', async ({ page }) => {
     const route = await twinRoute(`Versioned route ${randomUUID().slice(0, 6)}`, 'IE')
     const today = new Date().toISOString().slice(0, 10)
+    const longDay = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(
+      new Date(today),
+    )
 
     await page.goto(`/en/routes/${route.slug}/changes?at=${today}`)
-    await expect(page.getByText('The route on the day you chose').first()).toBeVisible()
+    await expect(page.getByText(`The route on ${longDay}`).filter({ visible: true }).first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Back to the usual comparison' })).toBeVisible()
 
     // A day the route did not exist on is refused out loud, not silently replaced.
@@ -120,14 +121,17 @@ test.describe('Phase 16', () => {
   test('the version picker works with JavaScript disabled', async ({ browser }) => {
     const route = await twinRoute(`Versioned route ${randomUUID().slice(0, 6)}`, 'IE')
     const today = new Date().toISOString().slice(0, 10)
+    const longDay = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(
+      new Date(today),
+    )
     const context = await browser.newContext({ javaScriptEnabled: false })
     const page = await context.newPage()
 
     await page.goto(`/en/routes/${route.slug}/changes`)
-    await page.getByLabel('See the route as it stood on').fill(today)
+    await page.getByLabel('Compare with').fill(today)
     await page.getByRole('button', { name: 'Show' }).press('Enter')
     await expect(page).toHaveURL(new RegExp(`[?&]at=${today}`))
-    await expect(page.getByText('The route on the day you chose').first()).toBeVisible()
+    await expect(page.getByText(`The route on ${longDay}`).filter({ visible: true }).first()).toBeVisible()
     await context.close()
   })
 })

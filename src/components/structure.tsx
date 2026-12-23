@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import {
   connectStepsAction,
   reviseConnectionAction,
@@ -7,82 +9,27 @@ import {
   setFieldArchivedAction,
   setStepArchivedAction,
 } from '@/app/[locale]/routes/[slug]/actions'
-import { Caution } from '@/components/trust'
-import { ARCHIVE_INTENT, RESTORE_INTENT } from '@/lib/contribution-input'
-import { buttonClass } from '@/components/ui'
+import {
+  CONTROL,
+  DISCLOSURE,
+  FORM,
+  numberedSteps,
+  RadioRows,
+  submitClass,
+} from '@/components/form-parts'
+import { Disclosure, FormField } from '@/components/ui'
 import { STEP_CATEGORIES, STEP_EDGE_KINDS } from '@/domain/enums'
 import type { Dictionary } from '@/i18n/dictionaries/en'
+import { ARCHIVE_INTENT, RESTORE_INTENT } from '@/lib/contribution-input'
 import type { RouteDetail, RouteStructure, StructureStep } from '@/server/routes/read'
 
 /**
- * Maintaining the shape of a road — Phase 12E, audit F6. FR-14, FR-16, FR-21, FR-57, FR-69.
- *
- * ═════════════════════════════════════════════════════════════════════════════════════════
- * **The gap this closes, stated plainly.**
- *
- * The revision engine has been able to rename a stage, retime it, connect two stages with any
- * of four typed connections, change a connection's kind, and archive and restore all of it
- * since Phase 3. Every one of those was proved by tests. None of them was reachable from any
- * page: a contributor could add a stage and nothing else.
- *
- * So a route whose stages were named wrongly, ordered wrongly, or which needed an optional
- * detour could not be corrected by the community that is supposed to maintain it — and the
- * product's whole premise is that "people ahead on the journey leave the route clearer for the
- * people coming behind them". A capability that exists only in a service is not a capability.
- *
- * ═════════════════════════════════════════════════════════════════════════════════════════
- * **The words are the design, not the decoration.**
- *
- * The domain calls these `sequential`, `optional_branch`, `alternative` and `rejoin`, and
- * those names are exactly right for the schema. Nobody maintaining a route to Germany thinks
- * in edge kinds. A student who knows that the APS certificate has to be done before the visa
- * appointment, and that a blocked account and a scholarship letter are two ways of proving
- * finance, is describing `sequential` and `alternative` — but will never find them under those
- * words.
- *
- * So every control here asks a question in the contributor's own terms, and the dictionary
- * carries a one-line explanation beside each choice, because these are genuinely different
- * claims about the world and picking the wrong one changes what the road says.
- *
- * ═════════════════════════════════════════════════════════════════════════════════════════
- * **How two stages are said to happen at the same time.**
- *
- * Not with a "parallel" checkbox, and not with a position column — there is no orderIndex
- * anywhere in this product and none may be added (invariant 22). Overlap is expressed through
- * **timing**: two stages whose windows intersect are concurrent, `buildTimeline` puts them in
- * separate lanes, and the renderer draws them side by side (§20.2, §20.3).
- *
- * That is why "when can this start" and "how long does it usually take" sit in the stage form
- * rather than being hidden as advanced options. They are the mechanism. The form says so, in
- * one line, because a contributor who does not know that will never produce a parallel road.
- *
- * ═════════════════════════════════════════════════════════════════════════════════════════
- * **What this deliberately is not.**
- *
- * Not a graph editor. There is no canvas, no node palette and no separate builder page — the
- * controls sit inside the route, beside the road they change, and every one is a `<details>`
- * disclosure containing a plain form that works with JavaScript disabled (CLAUDE.md §7.1,
- * FR-50). A disconnected developer-style editor would be a different product for a different
- * person.
- *
- * Not destructive. Archiving takes a stage or a connection off the current road and leaves it,
- * its revisions and every follower's progress against it exactly where they were; restoring
- * brings it back (FR-21, FR-45, BR-15, invariant 4).
- *
- * Not gated. Any signed-in contributor may reshape any route, with no owner and no approval
- * (FR-44, FR-69, BR-01, D-18, invariant 3, §43.1).
+ * Forms that change the shape of a route: its name, its stages and how they connect. FR-14,
+ * FR-16, FR-21, FR-57, FR-69. Each is a plain form that works without JavaScript. Removing
+ * something archives it, and it can be put back (invariant 4).
  */
 
-const SUMMARY =
-  'cursor-pointer list-none text-meta font-medium text-brand-700 underline decoration-hairline underline-offset-2'
-const FORM = 'mt-2 grid gap-2 rounded-control border border-hairline bg-surface-muted p-3'
-const LABEL = 'block text-xs text-ink-700'
-const INPUT =
-  'mt-1 block w-full rounded-control border border-hairline bg-surface px-2 py-1.5 text-sm text-ink-900'
-const SUBMIT = buttonClass('primary', { size: 'compact', className: 'justify-self-start' })
-const QUIET = buttonClass('secondary', { size: 'compact', className: 'justify-self-start' })
-
-/** Every form carries these, and a hand-made POST is validated server-side regardless. */
+/** Every form carries these. The server validates them regardless. */
 function FormContext({ locale, slug }: { locale: string; slug: string }) {
   return (
     <>
@@ -92,32 +39,16 @@ function FormContext({ locale, slug }: { locale: string; slug: string }) {
   )
 }
 
-/**
- * Why a change is being made, carried onto the revision — FR-20, BR-03.
- *
- * Optional everywhere, deliberately. FR-50 asks for minimal unnecessary form filling, and a
- * required explanation is how a correction goes unmade. The revision records the author and
- * the timestamp whether or not one is given.
- */
+/** Why a change is made, kept on the revision. Always optional (FR-50). */
 function ReasonField({ dictionary: t }: { dictionary: Dictionary }) {
   return (
-    <label className={LABEL}>
-      {t.structure.reason}
-      <input type="text" name="reason" className={INPUT} />
-    </label>
+    <FormField label={t.structure.reason} size="compact">
+      <input type="text" name="reason" className={CONTROL} />
+    </FormField>
   )
 }
 
-/* ══════════════════════════════════════════════════════════════════════════════════════════
-   The route's own name and summary
-   ══════════════════════════════════════════════════════════════════════════════════════════ */
-
-/**
- * FR-16 — correct what the route is called.
- *
- * Reachable but quiet: it sits under the route heading rather than beside it, because
- * renaming a route is rare and reading one is not.
- */
+/** FR-16: correct what the route is called. */
 export function ReviseRouteForm({
   route,
   structure,
@@ -130,8 +61,7 @@ export function ReviseRouteForm({
   dictionary: Dictionary
 }) {
   return (
-    <details className="mt-3">
-      <summary className={SUMMARY}>{t.structure.reviseRoute}</summary>
+    <Disclosure summary={t.structure.reviseRoute} className={DISCLOSURE}>
       <form action={reviseRouteAction} className={FORM}>
         <FormContext locale={locale} slug={route.slug} />
         <input type="hidden" name="routeId" value={route.id} />
@@ -141,49 +71,39 @@ export function ReviseRouteForm({
           value={structure.routeCurrentRevisionId ?? ''}
         />
 
-        <label className={LABEL}>
-          {t.structure.routeTitle}
+        <FormField label={t.structure.routeTitle} size="compact">
           <input
             type="text"
             name="title"
             required
             maxLength={200}
             defaultValue={route.title}
-            className={INPUT}
+            className={CONTROL}
           />
-        </label>
+        </FormField>
 
-        <label className={LABEL}>
-          {t.structure.routeSummary}
+        <FormField label={t.structure.routeSummary} size="compact">
           <textarea
             name="summary"
             rows={3}
             maxLength={2000}
             defaultValue={route.summary ?? ''}
-            className={INPUT}
+            className={CONTROL}
           />
-        </label>
+        </FormField>
 
         <ReasonField dictionary={t} />
-        <button type="submit" className={SUBMIT}>
+        <button type="submit" className={submitClass()}>
           {t.structure.save}
         </button>
       </form>
-    </details>
+    </Disclosure>
   )
 }
 
-/* ══════════════════════════════════════════════════════════════════════════════════════════
-   One stage
-   ══════════════════════════════════════════════════════════════════════════════════════════ */
-
 /**
- * FR-16, FR-21 — correct a stage, or take it off the road.
- *
- * The timing pair is the part worth reading twice. It is not metadata: two stages whose
- * windows overlap are what makes a road parallel, and there is no other way to say it
- * (§20.2, §20.3, invariant 22). The hint under the fields says so in one sentence, because a
- * contributor who does not know it will build a straight line by accident.
+ * FR-16: correct a stage. Timing is asked here because overlapping times are the only way a
+ * route says two stages happen together (§20.2, invariant 22), and the hint says so.
  */
 export function ReviseStepForm({
   step,
@@ -197,39 +117,35 @@ export function ReviseStepForm({
   dictionary: Dictionary
 }) {
   return (
-    <details className="mt-2">
-      <summary className={SUMMARY}>{t.structure.reviseStep}</summary>
+    <Disclosure summary={t.structure.reviseStep} className={DISCLOSURE}>
       <form action={reviseStepAction} className={FORM}>
         <FormContext locale={locale} slug={routeSlug} />
         <input type="hidden" name="stepId" value={step.id} />
         <input type="hidden" name="basedOnRevisionId" value={step.currentRevisionId ?? ''} />
 
-        <label className={LABEL}>
-          {t.structure.stepLabel}
+        <FormField label={t.structure.stepLabel} size="compact">
           <input
             type="text"
             name="label"
             required
             maxLength={120}
             defaultValue={step.label}
-            className={INPUT}
+            className={CONTROL}
           />
-        </label>
+        </FormField>
 
-        <label className={LABEL}>
-          {t.structure.stepCategory}
-          <select name="category" defaultValue={step.category} className={INPUT}>
+        <FormField label={t.structure.stepCategory} size="compact">
+          <select name="category" defaultValue={step.category} className={CONTROL}>
             {STEP_CATEGORIES.map((category) => (
               <option key={category} value={category}>
                 {t.stepCategory[category]}
               </option>
             ))}
           </select>
-        </label>
+        </FormField>
 
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className={LABEL}>
-            {t.structure.earliestStart}
+        <div className="grid gap-4 @md:grid-cols-2 @md:items-end">
+          <FormField label={t.structure.earliestStart} size="compact">
             <input
               type="number"
               name="earliestStartOffsetDays"
@@ -237,11 +153,10 @@ export function ReviseStepForm({
               max={3650}
               step={1}
               defaultValue={step.earliestStartOffsetDays ?? ''}
-              className={INPUT}
+              className={CONTROL}
             />
-          </label>
-          <label className={LABEL}>
-            {t.structure.typicalDuration}
+          </FormField>
+          <FormField label={t.structure.typicalDuration} size="compact">
             <input
               type="number"
               name="typicalDurationDays"
@@ -249,31 +164,53 @@ export function ReviseStepForm({
               max={3650}
               step={1}
               defaultValue={step.typicalDurationDays ?? ''}
-              className={INPUT}
+              className={CONTROL}
             />
-          </label>
+          </FormField>
         </div>
-        {/* The mechanism, said out loud. Without this sentence a contributor has no way to
-            know that overlapping windows are how a road becomes parallel. */}
-        <p className="text-meta leading-5 text-ink-500">{t.structure.timingExplainer}</p>
+        <p className="-mt-2 text-meta text-ink-500">{t.structure.timingExplainer}</p>
 
         <ReasonField dictionary={t} />
-        <button type="submit" className={SUBMIT}>
+        <button type="submit" className={submitClass()}>
           {t.structure.save}
         </button>
       </form>
-    </details>
+    </Disclosure>
   )
 }
 
-/**
- * FR-21, FR-45, invariant 4 — take a stage off the road, or put it back.
- *
- * Its own form rather than a control inside the edit form, so it can never be triggered by
- * somebody who meant to rename something. The wording says what actually happens: the stage
- * leaves the road and stays in the history, and every follower's progress against it survives
- * — the database physically refuses to delete a step somebody is tracking.
- */
+/** Archive or restore, always in a form of its own so an edit can never trigger it. */
+function ArchiveForm({
+  action,
+  archived,
+  label,
+  note,
+  dictionary: t,
+  children,
+}: {
+  action: (formData: FormData) => void | Promise<void>
+  archived: boolean
+  label: string
+  note: string
+  dictionary: Dictionary
+  children: ReactNode
+}) {
+  return (
+    <Disclosure summary={label} className={DISCLOSURE}>
+      <form action={action} className={FORM}>
+        {children}
+        <input type="hidden" name="intent" value={archived ? RESTORE_INTENT : ARCHIVE_INTENT} />
+        <p className="text-meta text-ink-700">{note}</p>
+        <ReasonField dictionary={t} />
+        <button type="submit" className={submitClass('secondary')}>
+          {label}
+        </button>
+      </form>
+    </Disclosure>
+  )
+}
+
+/** FR-21, FR-45: take a stage off the route, or put it back. Followers keep their progress. */
 export function StepArchiveControl({
   step,
   routeSlug,
@@ -286,73 +223,20 @@ export function StepArchiveControl({
   dictionary: Dictionary
 }) {
   return (
-    <details className="mt-2">
-      <summary className={SUMMARY}>
-        {step.archived ? t.structure.restoreStep : t.structure.archiveStep}
-      </summary>
-      <form action={setStepArchivedAction} className={FORM}>
-        <FormContext locale={locale} slug={routeSlug} />
-        <input type="hidden" name="stepId" value={step.id} />
-        <input
-          type="hidden"
-          name="intent"
-          value={step.archived ? RESTORE_INTENT : ARCHIVE_INTENT}
-        />
-        <p className="text-xs leading-5 text-ink-700">
-          {step.archived ? t.structure.restoreStepNote : t.structure.archiveStepNote}
-        </p>
-        <ReasonField dictionary={t} />
-        <button type="submit" className={QUIET}>
-          {step.archived ? t.structure.restoreStep : t.structure.archiveStep}
-        </button>
-      </form>
-    </details>
+    <ArchiveForm
+      action={setStepArchivedAction}
+      archived={step.archived}
+      label={step.archived ? t.structure.restoreStep : t.structure.archiveStep}
+      note={step.archived ? t.structure.restoreStepNote : t.structure.archiveStepNote}
+      dictionary={t}
+    >
+      <FormContext locale={locale} slug={routeSlug} />
+      <input type="hidden" name="stepId" value={step.id} />
+    </ArchiveForm>
   )
 }
 
-/* ══════════════════════════════════════════════════════════════════════════════════════════
-   Connections between stages
-   ══════════════════════════════════════════════════════════════════════════════════════════ */
-
-/**
- * The four kinds, offered as the four different claims they are.
- *
- * Shared by the connect form and the revise form so the wording cannot drift between "what
- * you chose" and "what it says".
- */
-function ConnectionKindSelect({
-  defaultValue,
-  dictionary: t,
-}: {
-  defaultValue?: string
-  dictionary: Dictionary
-}) {
-  return (
-    <label className={LABEL}>
-      {t.structure.connectionKind}
-      <select name="edgeKind" defaultValue={defaultValue} className={INPUT}>
-        {STEP_EDGE_KINDS.map((kind) => (
-          <option key={kind} value={kind}>
-            {t.stepEdgeKind[kind].label}
-          </option>
-        ))}
-      </select>
-      {/* Every kind explained together, rather than only the selected one: choosing well means
-          comparing them, and a <select> cannot show a description per option without
-          JavaScript. */}
-      <ul className="mt-1.5 space-y-0.5">
-        {STEP_EDGE_KINDS.map((kind) => (
-          <li key={kind} className="text-meta leading-5 text-ink-500">
-            <span className="font-medium text-ink-700">{t.stepEdgeKind[kind].label}</span> —{' '}
-            {t.stepEdgeKind[kind].explainer}
-          </li>
-        ))}
-      </ul>
-    </label>
-  )
-}
-
-/** FR-57, D-37 — join two stages that already exist. */
+/** FR-57: join two stages that already exist. */
 export function ConnectStepsForm({
   structure,
   routeSlug,
@@ -364,55 +248,62 @@ export function ConnectStepsForm({
   locale: string
   dictionary: Dictionary
 }) {
-  const live = structure.steps.filter((step) => !step.archived)
+  const live = numberedSteps(structure)
   if (live.length < 2) return null
 
+  const options = (
+    <>
+      <option value="" disabled>
+        {t.contribute.chooseOne}
+      </option>
+      {live.map((step) => (
+        <option key={step.id} value={step.id}>
+          {step.ordinal}. {step.label}
+        </option>
+      ))}
+    </>
+  )
+
   return (
-    <details className="mt-3">
-      <summary className={SUMMARY}>{t.structure.connectSteps}</summary>
+    <Disclosure summary={t.structure.connectSteps} className={DISCLOSURE}>
       <form action={connectStepsAction} className={FORM}>
         <FormContext locale={locale} slug={routeSlug} />
         <input type="hidden" name="routeId" value={structure.routeId} />
 
-        <div className="grid gap-2 sm:grid-cols-2">
-          <label className={LABEL}>
-            {t.structure.fromStep}
-            <select name="fromStepId" required className={INPUT}>
-              {live.map((step) => (
-                <option key={step.id} value={step.id}>
-                  {step.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={LABEL}>
-            {t.structure.toStep}
-            <select name="toStepId" required className={INPUT}>
-              {live.map((step) => (
-                <option key={step.id} value={step.id}>
-                  {step.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <FormField label={t.structure.fromStep} size="compact">
+          <select name="fromStepId" required defaultValue="" className={CONTROL}>
+            {options}
+          </select>
+        </FormField>
+        <FormField label={t.structure.toStep} size="compact">
+          <select name="toStepId" required defaultValue="" className={CONTROL}>
+            {options}
+          </select>
+        </FormField>
 
-        <ConnectionKindSelect dictionary={t} />
+        <RadioRows
+          name="edgeKind"
+          legend={t.structure.connectionKind}
+          explainAll
+          choices={STEP_EDGE_KINDS.map((kind) => ({
+            value: kind,
+            title: t.stepEdgeKind[kind].label,
+            description: t.stepEdgeKind[kind].explainer,
+          }))}
+        />
+
         <ReasonField dictionary={t} />
-        <button type="submit" className={SUBMIT}>
+        <button type="submit" className={submitClass()}>
           {t.structure.connect}
         </button>
       </form>
-    </details>
+    </Disclosure>
   )
 }
 
 /**
- * The connections this road already has, each editable in place.
- *
- * Shown as sentences rather than as a table of ids: "Documents → Visa appointment, must be
- * finished first" is a claim a contributor can check against what they know. A row of cuids
- * is not.
+ * The connections this route has, in road order. What each kind means is said once at the
+ * top. A row opens to change or remove its connection.
  */
 export function ConnectionList({
   structure,
@@ -425,80 +316,123 @@ export function ConnectionList({
   locale: string
   dictionary: Dictionary
 }) {
-  const label = (id: string) => structure.steps.find((step) => step.id === id)?.label ?? '—'
   if (structure.edges.length === 0) return null
 
+  const ordinals = new Map(numberedSteps(structure).map((step) => [step.id, step.ordinal]))
+  const labels = new Map(structure.steps.map((step) => [step.id, step.label]))
+  // A stage that is off the road has no number, so its connections sort last.
+  const place = (id: string) => ordinals.get(id) ?? Number.MAX_SAFE_INTEGER
+  const edges = [...structure.edges].sort(
+    (a, b) =>
+      Number(a.archived) - Number(b.archived) ||
+      place(a.fromStepId) - place(b.fromStepId) ||
+      place(a.toStepId) - place(b.toStepId),
+  )
+
+  const stage = (id: string) => (
+    <>
+      {ordinals.has(id) ? (
+        <span className="text-ink-500 tabular-nums">{ordinals.get(id)} </span>
+      ) : null}
+      {labels.get(id) ?? ''}
+    </>
+  )
+
   return (
-    <details className="mt-3">
-      <summary className={SUMMARY}>{t.structure.connections}</summary>
-      <ul className="mt-2 space-y-2">
-        {structure.edges.map((edge) => (
-          <li
-            key={edge.id}
-            className="rounded-control border border-hairline bg-surface px-3 py-2"
-          >
-            <p className="text-sm text-ink-900">
-              {label(edge.fromStepId)} <span aria-hidden="true">→</span> {label(edge.toStepId)}
-            </p>
-            <p className="mt-0.5 text-meta text-ink-500">
-              {t.stepEdgeKind[edge.kind].label}
-              {edge.archived ? ` · ${t.structure.archivedNote}` : ''}
-            </p>
+    <Disclosure summary={t.structure.connections} className={DISCLOSURE}>
+      <dl className="mt-1 grid gap-1 border-t border-hairline pt-3 pb-3 text-meta text-ink-500">
+        {STEP_EDGE_KINDS.map((kind) => (
+          <div key={kind}>
+            <dt className="inline font-medium text-ink-900">{t.stepEdgeKind[kind].label}: </dt>
+            <dd className="inline">{t.stepEdgeKind[kind].explainer}</dd>
+          </div>
+        ))}
+      </dl>
 
-            {edge.archived ? null : (
-              <form action={reviseConnectionAction} className={FORM}>
-                <FormContext locale={locale} slug={routeSlug} />
-                <input type="hidden" name="edgeId" value={edge.id} />
-                <input
-                  type="hidden"
-                  name="basedOnRevisionId"
-                  value={edge.currentRevisionId ?? ''}
-                />
-                <ConnectionKindSelect defaultValue={edge.kind} dictionary={t} />
-                <ReasonField dictionary={t} />
-                <button type="submit" className={SUBMIT}>
-                  {t.structure.save}
-                </button>
-              </form>
-            )}
+      <ul className="mb-4 divide-y divide-hairline border-y border-hairline">
+        {edges.map((edge) => (
+          <li key={edge.id}>
+            <details className="[&[open]>summary>svg]:rotate-90">
+              <summary className="-mx-2 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-control px-2 py-2 text-meta text-ink-900 transition-colors hover:bg-surface-muted">
+                <span className="min-w-0 flex-1">
+                  {stage(edge.fromStepId)}{' '}
+                  <span className="text-ink-500">{t.structure.connectionTo}</span>{' '}
+                  {stage(edge.toStepId)}
+                </span>
+                <span className="shrink-0 text-ink-700">
+                  {edge.archived ? t.structure.archivedNote : t.stepEdgeKind[edge.kind].label}
+                </span>
+                <svg
+                  viewBox="0 0 12 12"
+                  width="12"
+                  height="12"
+                  aria-hidden="true"
+                  className="shrink-0 text-ink-500 transition-transform"
+                >
+                  <path
+                    d="M4 2.5 L8 6 L4 9.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </summary>
 
-            <form action={setConnectionArchivedAction} className="mt-2">
-              <FormContext locale={locale} slug={routeSlug} />
-              <input type="hidden" name="edgeId" value={edge.id} />
-              <input
-                type="hidden"
-                name="intent"
-                value={edge.archived ? RESTORE_INTENT : ARCHIVE_INTENT}
-              />
-              <button type="submit" className="text-meta text-brand-700 underline">
-                {edge.archived ? t.structure.restoreConnection : t.structure.removeConnection}
-              </button>
-            </form>
+              <div className="grid gap-3 pt-2 pb-4">
+                {edge.archived ? null : (
+                  <form action={reviseConnectionAction} className="grid gap-4">
+                    <FormContext locale={locale} slug={routeSlug} />
+                    <input type="hidden" name="edgeId" value={edge.id} />
+                    <input
+                      type="hidden"
+                      name="basedOnRevisionId"
+                      value={edge.currentRevisionId ?? ''}
+                    />
+                    <FormField label={t.structure.connectionKind} size="compact">
+                      <select name="edgeKind" defaultValue={edge.kind} className={CONTROL}>
+                        {STEP_EDGE_KINDS.map((kind) => (
+                          <option key={kind} value={kind}>
+                            {t.stepEdgeKind[kind].label}
+                          </option>
+                        ))}
+                      </select>
+                    </FormField>
+                    <ReasonField dictionary={t} />
+                    <button type="submit" className={submitClass()}>
+                      {t.structure.save}
+                    </button>
+                  </form>
+                )}
+
+                <form action={setConnectionArchivedAction}>
+                  <FormContext locale={locale} slug={routeSlug} />
+                  <input type="hidden" name="edgeId" value={edge.id} />
+                  <input
+                    type="hidden"
+                    name="intent"
+                    value={edge.archived ? RESTORE_INTENT : ARCHIVE_INTENT}
+                  />
+                  <button
+                    type="submit"
+                    className="vx-press min-h-11 text-meta font-medium text-brand-700 underline decoration-hairline underline-offset-2 hover:decoration-current lg:min-h-9"
+                  >
+                    {edge.archived ? t.structure.restoreConnection : t.structure.removeConnection}
+                  </button>
+                </form>
+              </div>
+            </details>
           </li>
         ))}
       </ul>
-    </details>
+    </Disclosure>
   )
 }
 
-/* ══════════════════════════════════════════════════════════════════════════════════════════
-   What is still unfinished
-   ══════════════════════════════════════════════════════════════════════════════════════════ */
-
 /**
- * Says what is incomplete about this road, and never blocks anything — §7.3.
- *
- * These are the violations a later addition repairs: a stage connected to nothing, a stage
- * nothing leads to, a road with no starting point, a rejoin where nothing diverged. Every one
- * of them is the ordinary state of a road halfway through being built, so refusing them would
- * force a contributor to work in one exact order.
- *
- * The violations no addition can repair — a cycle, a duplicate connection — never reach here,
- * because the revision service refuses to commit them at all.
- *
- * It renders as a caution rather than as a chip because it changes what the reader should do,
- * which is §7.3's whole test for prominence. When there is nothing unfinished it renders
- * nothing at all, which is the third weight: the ordinary case gets no marker.
+ * What a later addition would complete, such as a stage nothing leads to. It informs and
+ * never blocks (§7.3), and shows nothing when there is nothing to complete.
  */
 export function IncompleteRoadNotice({
   structure,
@@ -510,42 +444,34 @@ export function IncompleteRoadNotice({
   if (structure.incomplete.length === 0) return null
 
   const label = (id: string) => structure.steps.find((step) => step.id === id)?.label
+  const wording: Record<string, string> = t.structure.unfinished
+
+  const byCode = new Map<string, string[]>()
+  for (const violation of structure.incomplete) {
+    const named = violation.subjects
+      .map(label)
+      .filter((name): name is string => name !== undefined)
+    byCode.set(violation.code, [...(byCode.get(violation.code) ?? []), ...named])
+  }
 
   return (
-    <div className="mt-3">
-      <Caution>
-        <span className="font-medium">{t.structure.unfinishedTitle}</span>
-        <ul className="mt-1 space-y-0.5">
-          {structure.incomplete.map((violation) => {
-            const named = violation.subjects
-              .map(label)
-              .filter((name): name is string => name !== undefined)
-            return (
-              <li key={`${violation.code}-${violation.subjects.join('-')}`}>
-                {t.structure.unfinished[violation.code as keyof typeof t.structure.unfinished] ??
-                  violation.code}
-                {named.length === 0 ? '' : `: ${named.join(', ')}`}
-              </li>
-            )
-          })}
-        </ul>
-      </Caution>
+    <div className="my-3 rounded-control bg-caution-50 px-3 py-2 text-meta text-ink-700">
+      <p className="font-medium text-caution-900">{t.structure.unfinishedTitle}</p>
+      <ul className="mt-1 space-y-1">
+        {[...byCode].map(([code, names]) => (
+          <li key={code}>
+            {wording[code] ?? code}
+            {names.length === 0 ? '' : `: ${[...new Set(names)].join(', ')}`}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
 
 /**
- * FR-21, FR-45, invariant 4 — take one piece of information off the route, or put it back.
- *
- * `archiveField` and `restoreField` have existed since Phase 3 and neither was reachable, so
- * the only way to deal with a field that had become wrong was to revise it into something
- * else. That is the correct action when there is a better value and the wrong one when the
- * fact simply no longer applies — a document that is no longer required is not a document
- * whose requirement changed, and rewriting it that way puts a fiction in the history.
- *
- * Deliberately worded as taking something *off the route* rather than deleting it, because
- * that is what happens: the field, every revision of it and its whole history stay readable
- * (FR-21, §17.5).
+ * FR-21, FR-45: take one piece of information off the route, or put it back. For a fact that
+ * no longer applies, as opposed to one whose value changed.
  */
 export function FieldArchiveControl({
   field,
@@ -562,25 +488,16 @@ export function FieldArchiveControl({
 }) {
   const archived = field.archived === true
   return (
-    <details className="mt-2">
-      <summary className={SUMMARY}>
-        {archived ? t.structure.restoreField : t.structure.archiveField}
-      </summary>
-      <form action={setFieldArchivedAction} className={FORM}>
-        <FormContext locale={locale} slug={routeSlug} />
-        <input type="hidden" name="stepId" value={stepId} />
-        <input type="hidden" name="fieldId" value={field.id} />
-        <input
-          type="hidden"
-          name="intent"
-          value={archived ? RESTORE_INTENT : ARCHIVE_INTENT}
-        />
-        <p className="text-xs leading-5 text-ink-700">{t.structure.archiveFieldNote}</p>
-        <ReasonField dictionary={t} />
-        <button type="submit" className={QUIET}>
-          {archived ? t.structure.restoreField : t.structure.archiveField}
-        </button>
-      </form>
-    </details>
+    <ArchiveForm
+      action={setFieldArchivedAction}
+      archived={archived}
+      label={archived ? t.structure.restoreField : t.structure.archiveField}
+      note={t.structure.archiveFieldNote}
+      dictionary={t}
+    >
+      <FormContext locale={locale} slug={routeSlug} />
+      <input type="hidden" name="stepId" value={stepId} />
+      <input type="hidden" name="fieldId" value={field.id} />
+    </ArchiveForm>
   )
 }

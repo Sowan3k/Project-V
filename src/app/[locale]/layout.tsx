@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from 'next'
-import { Anek_Bangla, Lexend } from 'next/font/google'
+import { IBM_Plex_Sans, Mina, STIX_Two_Text } from 'next/font/google'
 import { notFound } from 'next/navigation'
 
 import { BottomTabs } from '@/components/bottom-tabs'
-import { PointerGlow } from '@/components/pointer-glow'
+import { PageGround } from '@/components/page-ground'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
 import { LOCALES, LOCALE_HTML_LANG, isLocale } from '@/i18n/config'
@@ -20,41 +20,36 @@ import '../globals.css'
  */
 
 /**
- * Typefaces — Phase 12E.
+ * Typefaces: three families, one job each, about 105 KB of woff2 in all.
  *
- * ═════════════════════════════════════════════════════════════════════════════════════════
- * Until now the whole product ran on the system font stack, which is most of what was left
- * making it read as a developer's page rather than a product. Two families, and each is a
- * decision rather than a preference.
+ * **Mina, for the Bengali.** The brand name and the headline are Bengali and lead the page. Its
+ * strokes keep one width and end in square cuts, as the V, E and X of the mark do, so the name
+ * and the mark read as one drawing. Bold only: 35 KB, half the serif it replaced.
  *
- * **Lexend, for the interface.** Chosen for what it was built to do rather than for how it
- * looks: it was designed to improve *reading proficiency*, with wider default spacing and
- * unambiguous letterforms. This product exists to make dense procedural information — visa
- * conditions, document requirements, deadlines — understandable to students who are often
- * reading it in a second language and under some pressure. A typeface engineered for reading
- * performance is on the nose for that in a way a fashionable geometric sans is not.
+ * **STIX Two Text, for page titles and section headings.** A serif made for scientific
+ * publishing, with clear figures. One weight, for large text only.
  *
- * **Anek Bangla, for the Bengali.** The brand wordmark is Bengali and appears on every page,
- * and almost no Latin family covers the script — so until now it fell back to whatever the
- * device happened to have, which differs on every platform and is frequently poor. Anek was
- * designed for Indic scripts specifically. Bengali identity, English interface (§8.5.6) is
- * not served by letting the Bengali half render by accident.
+ * **IBM Plex Sans, for everything else.** Stage names, dates and money at 13 to 16px. 1, l and I
+ * differ, as do 0 and O, and every figure has the same width, so columns of numbers line up.
  *
- * **Both are variable, self-hosted at build time by `next/font`.** No runtime request to
- * Google, no third-party connection on the critical path, no layout shift from a late swap,
- * and each subset to the script it is for. Design-References.md is explicit that "a student
- * in Dhaka on a slow connection is the person this product is for" — two variable subsets
- * are a few tens of kilobytes and cost no JavaScript at all, which is why this is the
- * typography change that was worth making and a shader hero is not.
- * ═════════════════════════════════════════════════════════════════════════════════════════
+ * All three are self-hosted by `next/font` at build time and subset to their script: no request
+ * to Google, and a fallback with matched metrics so the late swap does not move the page.
  */
-const interfaceFont = Lexend({
+const interfaceFont = IBM_Plex_Sans({
   subsets: ['latin'],
   variable: '--font-interface',
   display: 'swap',
 })
 
-const bengaliFont = Anek_Bangla({
+const displayFont = STIX_Two_Text({
+  weight: '600',
+  subsets: ['latin'],
+  variable: '--font-display-face',
+  display: 'swap',
+})
+
+const bengaliFont = Mina({
+  weight: '700',
   subsets: ['bengali'],
   variable: '--font-bengali-face',
   display: 'swap',
@@ -148,7 +143,7 @@ export async function generateMetadata({
  * is one of the most common accessibility failures on the mobile web.
  */
 export const viewport: Viewport = {
-  themeColor: '#1d3a6b',
+  themeColor: '#18265d',
 }
 
 export default async function LocaleLayout({
@@ -166,7 +161,7 @@ export default async function LocaleLayout({
   return (
     <html
       lang={LOCALE_HTML_LANG[locale]}
-      className={`${interfaceFont.variable} ${bengaliFont.variable}`}
+      className={`${interfaceFont.variable} ${displayFont.variable} ${bengaliFont.variable}`}
     >
       <body className="min-h-dvh antialiased">
         <a
@@ -175,9 +170,9 @@ export default async function LocaleLayout({
         >
           {t.common.skipToContent}
         </a>
-        <PointerGlow />
         <div className="relative isolate flex min-h-dvh flex-col">
-          <div className="vx-persist">
+          <PageGround />
+          <div className="vx-persist sticky top-0 z-40">
             <SiteHeader dictionary={t} locale={locale} />
           </div>
           <main id="main" className="vx-enter flex-1">

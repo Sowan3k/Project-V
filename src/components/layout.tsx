@@ -27,8 +27,8 @@ import type { ReactNode } from 'react'
 /** One gutter, everywhere. Changing it moves the whole interface together, which is the point. */
 export const PAGE_GUTTER = 'px-5 sm:px-8 lg:px-10'
 
-/** One canvas width, shared by header, content and footer so the vertical axis is stable. */
-export const PAGE_CANVAS = 'mx-auto w-full max-w-[1360px]'
+/** The header, the footer and an open band. It stops only where a row gets too long to follow. */
+export const PAGE_CANVAS = 'w-full max-w-[1760px]'
 
 /**
  * How wide a region of content should be.
@@ -56,19 +56,29 @@ const WIDTH: Record<ContentWidth, string> = {
 /**
  * The application canvas: the single element that owns page gutters and overall width.
  *
- * Used by the header, the footer and every page, which is what gives the interface one
- * left edge at every breakpoint.
+ * A page is a sheet over the moving ground, so its words never sit on the flowers. `narrow` is
+ * for a form or a single column. `none` is the open canvas of the footer and the landing page,
+ * which bring their own surfaces.
  */
 export function PageCanvas({
   children,
   className = '',
   as: Component = 'div',
+  sheet = 'wide',
 }: {
   children: ReactNode
   className?: string
   as?: 'div' | 'header' | 'footer' | 'nav' | 'section'
+  sheet?: 'wide' | 'narrow' | 'none'
 }) {
-  return <Component className={`${PAGE_CANVAS} ${PAGE_GUTTER} ${className}`}>{children}</Component>
+  if (sheet === 'none') {
+    return <Component className={`${PAGE_CANVAS} ${PAGE_GUTTER} ${className}`}>{children}</Component>
+  }
+  return (
+    <Component data-sheet={sheet} className={`vx-sheet ${PAGE_GUTTER} ${className}`}>
+      {children}
+    </Component>
+  )
 }
 
 /**

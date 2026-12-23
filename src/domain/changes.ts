@@ -475,35 +475,71 @@ function timingOf(step: GraphStep): string {
 }
 
 /**
- * Aligns two versions of a route into one comparison — the data behind the shadow route.
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **This is where Phase 4's overlap problem is actually solved.**
- *
- * Phase 4 built the shadow primitives and found the flaw: drawing the previous version's
- * geometry underneath the current one makes it *invisible* whenever the two shapes are
- * similar, which is the overwhelmingly common case — a route with one new step is 90%
- * identical, so 90% of the shadow hides exactly behind the road on top of it. The comparison
- * disappears precisely when it is easiest to understand.
- *
- * The fix is not a cleverer overlay. It is to stop asking geometry to carry the comparison,
- * and give the two versions **their own space, aligned by step identity**. Step ids are
- * stable across revisions — Phase 3 made sure of that — so the same step can be found on both
- * sides and put on the same line, and a step present on only one side leaves a visible gap
- * opposite it. That is exactly what VR-07 shows: two columns, a numbered spine between them,
- * and a per-row verdict.
- *
- * Crucially this is a *layout* decision made outside the renderer. Both versions are still
- * drawn by the same generic `Road`, from the same layout pass, with no knowledge that a
- * comparison is happening. No second renderer exists, and nothing here is route-specific
- * (invariant 24).
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * Ordering: the current version leads, because that is the one a reader is going to act on.
- * Steps that exist only in the older version are slotted in after whichever surviving step
- * preceded them, so an archived step appears where it used to live rather than in a bin at the
- * bottom — §14.1 requires removed stages to "remain visible in the shadow" and a footnote is
- * not visibility.
+ * Longest-path rank of each shared step, counting only shared steps along the way, so a step
+ * added or archived in between shifts nobody.
+ */
+function sharedRank(
+  { steps, edges }: RouteGraph,
+  shared: (id: string) => boolean,
+): ReadonlyMap<string, number> {
+  const incoming = new Map<string, string[]>(steps.map((s) => [s.id, []]))
+  for (const edge of edges) incoming.get(edge.toStepId)?.push(edge.fromStepId)
+
+  const ranks = new Map<string, number>()
+  const resolving = new Set<string>()
+  const resolve = (id: string): number => {
+    const known = ranks.get(id)
+    if (known !== undefined) return known
+    // A cycle is a validation error, but a comparison must not hang on one.
+    if (resolving.has(id)) return 0
+    resolving.add(id)
+    const rank = Math.max(
+      0,
+      ...(incoming.get(id) ?? []).map((from) => resolve(from) + (shared(from) ? 1 : 0)),
+    )
+    resolving.delete(id)
+    ranks.set(id, rank)
+    return rank
+  }
+  return new Map(steps.filter((s) => shared(s.id)).map((s) => [s.id, resolve(s.id)]))
+}
+
+/**
+ * The shared steps that really moved: everything outside the longest common subsequence of the
+ * two orders. Steps at the same rank have no order between them, so they never count as moved
+ * past each other.
+ */
+function movedSteps(
+  before: ReadonlyMap<string, number>,
+  after: ReadonlyMap<string, number>,
+): ReadonlySet<string> {
+  const rankAfter = (id: string): number => after.get(id) ?? 0
+  const ids = [...before.keys()].sort(
+    (x, y) =>
+      (before.get(x) ?? 0) - (before.get(y) ?? 0) ||
+      rankAfter(x) - rankAfter(y) ||
+      x.localeCompare(y),
+  )
+
+  // In this order, the common subsequence is the longest run whose later rank never falls.
+  let kept: readonly string[] = []
+  const endingAt: (readonly string[])[] = []
+  for (const [i, id] of ids.entries()) {
+    let best: readonly string[] = []
+    for (const [j, run] of endingAt.entries()) {
+      if (rankAfter(ids[j] ?? '') <= rankAfter(id) && run.length > best.length) best = run
+    }
+    endingAt[i] = [...best, id]
+    if (best.length >= kept.length) kept = endingAt[i] ?? kept
+  }
+
+  const stayed = new Set(kept)
+  return new Set(ids.filter((id) => !stayed.has(id)))
+}
+
+/**
+ * Aligns two versions of a route by step id. The current order leads, and an archived step is
+ * slotted in after whichever surviving step used to come before it (FR-22, FR-77, §14.1).
  */
 export function compareVersions(before: RouteGraph, after: RouteGraph): ShadowComparison {
   const a = activeGraph(before)
@@ -515,12 +551,8 @@ export function compareVersions(before: RouteGraph, after: RouteGraph): ShadowCo
   const beforeOrder = stepOrder(before)
   const afterOrder = stepOrder(after)
 
-  // Position among survivors only. Comparing raw indices would report every step after an
-  // insertion as "moved", which is noise dressed up as news — the same correction Phase 3's
-  // structural diff already had to make.
-  const survivors = afterOrder.filter((id) => beforeSteps.has(id))
-  const beforeRank = new Map(beforeOrder.filter((id) => afterSteps.has(id)).map((id, i) => [id, i]))
-  const afterRank = new Map(survivors.map((id, i) => [id, i]))
+  const survives = (id: string): boolean => beforeSteps.has(id) && afterSteps.has(id)
+  const moved = movedSteps(sharedRank(a, survives), sharedRank(b, survives))
 
   // Where each archived step should be slotted back in: after the last surviving step that
   // preceded it in the old order.
@@ -562,7 +594,7 @@ export function compareVersions(before: RouteGraph, after: RouteGraph): ShadowCo
     } else {
       if (wasStep.label !== nowStep.label) marks.push('step_relabelled')
       if (timingOf(wasStep) !== timingOf(nowStep)) marks.push('step_retimed')
-      if (beforeRank.get(id) !== afterRank.get(id)) marks.push('step_reordered')
+      if (moved.has(id)) marks.push('step_reordered')
     }
 
     rows.push({ key: id, ordinal, before: wasStep, after: nowStep, marks })

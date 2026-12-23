@@ -191,6 +191,8 @@ export interface FeedRoute {
   readonly id: string
   readonly slug: string
   readonly title: string
+  readonly originCountry: string
+  readonly destinationCountry: string
 }
 
 export interface FeedChange extends ChangeView {
@@ -231,15 +233,25 @@ function listedRoutes(excludeRouteIds: readonly string[] | undefined) {
 const FEED_ROUTE_SELECT = {
   id: true,
   slug: true,
+  originCountry: true,
+  destinationCountry: true,
   currentRevision: { select: { title: true } },
 } as const
 
 function toFeedRoute(row: {
   id: string
   slug: string
+  originCountry: string
+  destinationCountry: string
   currentRevision: { title: string } | null
 }): FeedRoute {
-  return { id: row.id, slug: row.slug, title: row.currentRevision?.title ?? row.slug }
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.currentRevision?.title ?? row.slug,
+    originCountry: row.originCountry,
+    destinationCountry: row.destinationCountry,
+  }
 }
 
 /**

@@ -1,52 +1,20 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { CategoryLegend } from '@/components/category-legend'
-import { ContentColumn, GridRegion, PageCanvas, PageGrid } from '@/components/layout'
-import {
-  Breadcrumb,
-  FactList,
-  GuidanceList,
-  LinkButton,
-  NumberedFlow,
-  Panel,
-  Rail,
-} from '@/components/ui'
+import { FieldViewport } from '@/components/field-viewport'
+import { PageCanvas } from '@/components/layout'
+import { rendererStrings } from '@/components/route-shared'
+import { Disclosure, GuidanceList, NumberedFlow } from '@/components/ui'
+import { estimatedDurationDays } from '@/domain/fly-window'
 import { isLocale } from '@/i18n/config'
 import { getDictionary } from '@/i18n/get-dictionary'
+import { countryName } from '@/lib/country-name'
+import { layout, ResponsiveRoad, Ribbon, RIBBON } from '@/renderer'
+import { searchRoutes } from '@/server/routes/read'
 
-/**
- * How this works — Phase 12J.
- *
- * ═════════════════════════════════════════════════════════════════════════════════════════
- * **Two links have pointed at this page since Phase 12D and it did not exist.** VR-01's
- * secondary call to action is "How It Works"; VR-03's rail carries "New Here? … See How It
- * Works". Both were wired to an anchor on the landing page holding three short lines.
- *
- * The gap was real. This product's central object is a *ribbon* that *unfolds into a road* of
- * *steps* containing *fields*, and a visitor is expected to arrive knowing none of that. Being
- * honest about a route is worth nothing to somebody who cannot tell what they are looking at.
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **What this page is, and the three things it deliberately is not.**
- *
- * It is *reference*, written for somebody who has already looked at a route and is confused —
- * not a sales page. So it explains the vocabulary, shows the actual category key drawn from
- * the same record the renderer paints from, and states plainly what the platform does not do.
- *
- * It is **not** a tour, an overlay or a modal. Those need state, state on the read path needs
- * a client component, and a reader who dismisses a tour can never find it again. A page is
- * linkable, re-readable, indexable and costs nothing.
- *
- * It is **not** on the homepage. §8.5.1 is explicit that the homepage must never expose the
- * whole application, and the answer to a thin homepage is not a thicker homepage — it is a
- * place for the depth to live.
- *
- * It contains **no route content and no example route.** Every explanation here is about the
- * product's own vocabulary. A worked example would need a route, and an invented one is the
- * single thing this platform cannot afford (§45, Gate 2, CLAUDE.md §10.2).
- */
-export const dynamic = 'force-static'
+export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({
   params,
@@ -59,6 +27,10 @@ export async function generateMetadata({
   return { title: t.howItWorks.title, description: t.howItWorks.lede }
 }
 
+/**
+ * How it works: a published route drawn as a band and as a road, then what the two kinds of
+ * source mean. With no timed route in the database the drawings are left out.
+ */
 export default async function HowItWorksPage({
   params,
 }: {
@@ -68,113 +40,145 @@ export default async function HowItWorksPage({
   if (!isLocale(locale)) notFound()
   const t = await getDictionary(locale)
 
+  const { routes } = await searchRoutes()
+  const example = routes
+    .map((route) => ({
+      route,
+      country: countryName(route.destinationCountry),
+      days: estimatedDurationDays(route.graph),
+    }))
+    .sort((a, b) => a.country.localeCompare(b.country) || a.route.slug.localeCompare(b.route.slug))
+    .find((entry) => entry.days !== null)
+
+  const heading = 'text-section font-semibold text-ink-900'
+  const section = 'mt-12 border-t border-hairline pt-6'
+
   return (
-    <PageCanvas className="py-8">
-      <Breadcrumb
-        label={t.common.breadcrumb}
-        crumbs={[{ label: t.nav.home, href: `/${locale}` }, { label: t.howItWorks.title }]}
-      />
+    <PageCanvas className="py-8 sm:py-10">
+      <h1 className="text-title font-semibold text-ink-900">{t.howItWorks.title}</h1>
+      <p className="mt-2 max-w-prose text-panel text-ink-700">{t.howItWorks.lede}</p>
 
-      <h1 className="mt-3 text-title font-semibold tracking-tight text-ink-900">
-        {t.howItWorks.title}
-      </h1>
-      <ContentColumn width="reading">
-        <p className="mt-3 text-base leading-7 text-ink-700">{t.howItWorks.lede}</p>
-      </ContentColumn>
-
-      <PageGrid className="mt-8">
-        <GridRegion span={8} tablet={4}>
-          {/* 1. The words. Everything else on the site assumes these. */}
-          <Panel as="section">
-            <h2 className="text-section font-semibold text-ink-900">
-              {t.howItWorks.vocabularyTitle}
+      {example === undefined || example.days === null ? null : (
+        <>
+          <section aria-labelledby="band" className="mt-8">
+            <h2 id="band" className={heading}>
+              {t.howItWorks.bandTitle}
             </h2>
-            <ContentColumn width="reading">
-              <p className="mt-1 text-meta leading-5 text-ink-500">
-                {t.howItWorks.vocabularyLede}
-              </p>
-            </ContentColumn>
-            <FactList className="mt-4" layout="stacked" facts={t.howItWorks.vocabulary} />
-          </Panel>
+            <p className="mt-1 text-body text-ink-700">
+              {t.howItWorks.bandLede(example.country, t.route.durationShort(example.days))}
+            </p>
+            <div className="mt-4 rounded-panel border border-hairline bg-surface p-4 shadow-panel sm:p-6">
+              <div className="vx-draw-across">
+                <Ribbon graph={example.route.graph} strings={rendererStrings(t)} />
+              </div>
+              <LongestStep graph={example.route.graph} label={t.howItWorks.longest} duration={t.route.durationShort} />
+              <h3 className="sr-only">{t.howItWorks.keyTitle}</h3>
+              <div className="mt-5 border-t border-hairline pt-4">
+                <CategoryLegend dictionary={t} />
+              </div>
+            </div>
+          </section>
 
-          {/* 2. The loop, in order. The same four stages the landing tiles show, with the
-                 detail a tile has no room for. */}
-          <Panel as="section" className="mt-5">
-            <h2 className="text-section font-semibold text-ink-900">
-              {t.howItWorks.readingTitle}
-            </h2>
-            <NumberedFlow className="mt-4" stages={t.howItWorks.reading} />
-          </Panel>
-
-          {/* 3. Contributing — and specifically *which* of the four actions to use, which is
-                 the question the route page cannot answer in the width of a link. */}
-          <Panel as="section" className="mt-5">
-            <h2 className="text-section font-semibold text-ink-900">
-              {t.howItWorks.contributingTitle}
-            </h2>
-            <ContentColumn width="reading">
-              <p className="mt-1 text-meta leading-5 text-ink-500">
-                {t.howItWorks.contributingLede}
-              </p>
-            </ContentColumn>
-            <FactList className="mt-4" layout="stacked" facts={t.howItWorks.actions} />
-          </Panel>
-
-          {/* 4. Safety — Phase 18. The explanation used to live only inside the report form,
-                 so a reader deciding whether to trust the platform could not read how its
-                 safety system works without first finding something to report. The same
-                 dictionary entries as the form, so the two cannot disagree. No list of what
-                 was quarantined: whether to publish one is D6, and it is the owner's. */}
-          <div id="safety" className="mt-5 scroll-mt-6">
-            <Panel as="section">
-              <h2 className="text-section font-semibold text-ink-900">
-                {t.howItWorks.safetyTitle}
+          <section aria-labelledby="road" className="vx-reveal mt-12">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6">
+              <h2 id="road" className={heading}>
+                {t.howItWorks.roadTitle}
               </h2>
-              <ContentColumn width="reading">
-                <p className="mt-1 text-meta leading-5 text-ink-500">{t.howItWorks.safetyLede}</p>
-              </ContentColumn>
-              <h3 className="mt-4 text-panel font-semibold text-ink-900">
-                {t.safety.whatHappensTitle}
-              </h3>
-              <NumberedFlow className="mt-3" stages={t.safety.whatHappens} />
-              <h3 className="mt-5 text-panel font-semibold text-ink-900">
-                {t.safety.quarantineHowTitle}
-              </h3>
-              <GuidanceList className="mt-2" lines={t.safety.quarantineHow} />
-              <p className="mt-4 text-meta leading-5 text-ink-700">{t.safety.reportPrivate}</p>
-              <p className="mt-1 text-meta leading-5 text-ink-700">
-                {t.howItWorks.safetyYourReports}
-              </p>
-            </Panel>
+              <Link
+                href={`/${locale}/routes/${example.route.slug}`}
+                className="inline-flex min-h-11 items-center text-body font-medium text-brand-700 hover:underline"
+              >
+                {t.howItWorks.openRoute}
+              </Link>
+            </div>
+            <p className="text-body text-ink-700">{t.howItWorks.roadLede}</p>
+            <div className="mt-4 overflow-hidden rounded-panel border border-hairline bg-surface shadow-panel">
+              <FieldViewport label={t.field.label} className="max-h-[70dvh]">
+                <ResponsiveRoad graph={example.route.graph} strings={rendererStrings(t)} />
+              </FieldViewport>
+            </div>
+          </section>
+        </>
+      )}
+
+      <section aria-labelledby="sources" className={section}>
+        <h2 id="sources" className={heading}>
+          {t.howItWorks.sourcesTitle}
+        </h2>
+        <dl className="mt-4 grid gap-x-12 gap-y-6 md:grid-cols-2">
+          <div>
+            <dt className="text-panel font-semibold text-ink-900">{t.howItWorks.officialTitle}</dt>
+            <dd className="mt-1 max-w-prose text-body text-ink-700">{t.howItWorks.officialBody}</dd>
           </div>
-
-          {/* 5. The limits, stated by us rather than discovered by a reader. */}
-          <Panel as="section" tone="sunken" className="mt-5">
-            <h2 className="text-section font-semibold text-ink-900">
-              {t.howItWorks.limitsTitle}
-            </h2>
-            <GuidanceList className="mt-3" lines={t.howItWorks.limits} />
-          </Panel>
-
-          <div className="mt-6">
-            <LinkButton href={`/${locale}/routes`}>{t.landing.findMyRoute}</LinkButton>
+          <div>
+            <dt className="text-panel font-semibold text-ink-900">{t.howItWorks.communityTitle}</dt>
+            <dd className="mt-1 max-w-prose text-body text-ink-700">{t.howItWorks.communityBody}</dd>
           </div>
-        </GridRegion>
+        </dl>
+        <p className="mt-6 max-w-prose text-body font-medium text-ink-900">{t.howItWorks.limits}</p>
+      </section>
 
-        <GridRegion span={4} tablet={2}>
-          <div className="space-y-3 lg:sticky lg:top-6">
-            {/* The key, from the same record the renderer paints from, so it cannot drift. */}
-            <Rail title={t.search.legendTitle} level={2}>
-              <p className="mb-3 text-meta leading-5 text-ink-500">{t.search.legendLede}</p>
-              <CategoryLegend dictionary={t} />
-            </Rail>
+      <section aria-labelledby="corrections" className={section}>
+        <h2 id="corrections" className={heading}>
+          {t.howItWorks.contributingTitle}
+        </h2>
+        <dl className="mt-4 grid gap-x-12 gap-y-4 md:grid-cols-2">
+          {t.howItWorks.actions.map((action) => (
+            <div key={action.label}>
+              <dt className="text-body font-semibold text-ink-900">{action.label}</dt>
+              <dd className="max-w-prose text-body text-ink-700">{action.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
-            <Rail title={t.howItWorks.privacyTitle} level={2}>
-              <p className="text-meta leading-5 text-ink-700">{t.howItWorks.privacyBody}</p>
-            </Rail>
-          </div>
-        </GridRegion>
-      </PageGrid>
+      <section id="safety" aria-labelledby="safety-title" className={section}>
+        <h2 id="safety-title" className={heading}>
+          {t.howItWorks.safetyTitle}
+        </h2>
+        <p className="mt-1 max-w-prose text-body text-ink-700">{t.howItWorks.safetyLede}</p>
+        <Disclosure summary={t.howItWorks.safetyMore} className="mt-3 max-w-prose">
+          <NumberedFlow className="mt-4" stages={t.safety.whatHappens} />
+          <h3 className="mt-6 text-panel font-semibold text-ink-900">{t.safety.quarantineHowTitle}</h3>
+          <GuidanceList className="mt-2" lines={t.safety.quarantineHow} />
+          <p className="mt-4 text-meta text-ink-700">{t.safety.reportPrivate}</p>
+        </Disclosure>
+      </section>
     </PageCanvas>
+  )
+}
+
+/** A leader line from the longest block of the band to its name and length. */
+function LongestStep({
+  graph,
+  label,
+  duration,
+}: {
+  graph: Parameters<typeof layout>[0]
+  label: (step: string, length: string) => string
+  duration: (days: number) => string
+}) {
+  const frame = layout(graph, RIBBON)
+  const longest = frame.nodes
+    .filter((node) => node.step.typicalDurationDays !== null)
+    .sort((a, b) => (b.step.typicalDurationDays ?? 0) - (a.step.typicalDurationDays ?? 0))
+    .at(0)
+  if (longest === undefined || longest.step.typicalDurationDays === null) return null
+  const at = (longest.x / frame.width) * 100
+  const right = at > 50
+  return (
+    <p className="relative pt-5 text-meta text-ink-700">
+      <span
+        aria-hidden="true"
+        className="absolute top-1 h-4 w-px bg-ink-500"
+        style={{ left: `${at}%` }}
+      />
+      <span
+        className={`block ${right ? 'text-right' : ''}`}
+        style={right ? { paddingRight: `${100 - at}%` } : { paddingLeft: `${at}%` }}
+      >
+        {label(longest.step.label, duration(longest.step.typicalDurationDays))}
+      </span>
+    </p>
   )
 }

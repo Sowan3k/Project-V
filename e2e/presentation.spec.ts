@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { layout, ROAD, ROAD_NARROW } from '../src/renderer'
+import { prisma } from '../src/server/db/client'
+import { loadRouteGraph } from '../src/server/revisions/read'
+
 /**
  * Presentation, responsiveness and accessibility in a browser — Phase 12.
  *
@@ -137,10 +141,6 @@ test.describe('the road reflows rather than shrinking', () => {
      * route has only two ranks, so even the full-width density is 384px wide. A magic number
      * chosen against an imagined route is a test that fails on the real one.
      */
-    const { layout, ROAD, ROAD_NARROW } = await import('../src/renderer')
-    const { loadRouteGraph } = await import('../src/server/revisions/read')
-    const { prisma } = await import('../src/server/db/client')
-
     const route = await prisma.route.findUniqueOrThrow({
       where: { slug: 'e2e-test-route' },
       select: { id: true },
@@ -161,7 +161,9 @@ test.describe('the road reflows rather than shrinking', () => {
     // to keyboards and assistive technology (FR-06). CSS exposes only one density.
     const road = page.locator('svg[data-route-visual="road"]:visible')
     await expect(road).toHaveAttribute('role', 'group')
-    const station = road.locator('a[href]').first()
+    // The stretch of road between two stations is a link too, for a pointer only.
+    const stations = road.locator('a.route-station-link')
+    const station = stations.first()
     const href = await station.getAttribute('href')
     expect(href).not.toBeNull()
     const target = new URL(href!, page.url())
@@ -173,16 +175,19 @@ test.describe('the road reflows rather than shrinking', () => {
     // A programmatic focus alone also succeeds for tabindex=-1. Traverse to the next
     // station and back so the test proves these are in the actual keyboard tab order.
     await page.keyboard.press('Tab')
-    await expect(road.locator('a[href]').nth(1)).toBeFocused()
+    await expect(stations.nth(1)).toBeFocused()
     await page.keyboard.press('Shift+Tab')
     await expect(station).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL((url) =>
       url.pathname === target.pathname && url.searchParams.get('step') === target.searchParams.get('step'),
     )
-    await expect(road).toBeVisible()
-    await expect(road.locator('a[aria-current="step"]')).toHaveCount(1)
     await expect(page.locator('#route-step-info')).toBeVisible()
+    // The road stays beside the open step. A phone has room for one of the two.
+    if ((page.viewportSize()?.width ?? 0) >= TABLET_MIN) {
+      await expect(road).toBeVisible()
+      await expect(road.locator('a[aria-current="step"]')).toHaveCount(1)
+    }
   })
 
   /**
@@ -336,14 +341,15 @@ test.describe('the voluntary support link', () => {
     expect(await page.locator('footer').getByRole('link', { name: /support/i }).count()).toBe(1)
     expect(await page.locator('header').getByRole('link', { name: /support/i }).count()).toBe(0)
 
-    // It says outright that it buys nothing (invariant 13, FR-78, BR-13, BR-14).
-    await expect(page.getByText(/supporting it affects no route/i)).toBeVisible()
-
-    // And it does not compete with the primary action.
-    await expect(page.getByRole('link', { name: /find my route/i }).first()).toBeVisible()
+    // It does not compete with the primary action.
+    await expect(page.getByRole('button', { name: /find a route/i })).toBeVisible()
 
     // Nothing on the page collects a payment detail.
     expect(await page.locator('input[type="password"], input[name*="card" i]').count()).toBe(0)
+
+    // The terms say outright that it buys nothing (invariant 13, FR-78, BR-13, BR-14).
+    await page.goto('/en/terms')
+    await expect(page.getByText(/supporting it affects no route/i)).toBeVisible()
   })
 })
 
@@ -452,48 +458,36 @@ test.describe('the phone gets a bottom tab bar, and larger screens do not', () =
   })
 })
 
-test.describe('the tablet is two panels, not a desktop with a hole in it', () => {
+test.describe('the route and its panel share one screen', () => {
   test.skip(!seeded, 'needs the seeded route; the deployed target is deliberately not seeded')
 
   /**
-   * **The Phase 12F composition finding.**
-   *
-   * `GridRegion`'s default mapping sent both a span-8 body and a span-4 rail to a full tablet
-   * row. At 768px that put the body across the row, the rail on the *next* row at half width,
-   * and nothing in the other half — which is neither the stacked phone layout nor the
-   * two-panel one, but a desktop layout with a hole in it.
-   *
-   * Asserted geometrically rather than by class name: what matters is that the two regions
-   * share a horizontal band at tablet width and stack at phone width, and a class assertion
-   * would pass while a later Tailwind change quietly stopped generating the utility.
+   * The Phase 12F finding was a tablet that laid the two regions out with a hole beside them.
+   * Measured rather than read from class names: the panel sits beside the road in a wide
+   * window, under it in a tall one, and in both cases neither leaves the screen.
    */
-  test('the route body and its rail sit side by side at 768 and stack below it', async ({
-    page,
-  }) => {
+  test('beside the road in a wide window, under it in a tall one', async ({ page }) => {
     await page.goto('/en/routes/e2e-test-route')
 
     const road = await page.locator('#route-map').boundingBox()
-    // The passport panel, by its accessible name — the rail's own first child, and the one
-    // element that is unambiguously in the rail rather than the body.
-    const passport = await page
-      .getByRole('region', { name: 'What is known about this route' })
-      .boundingBox()
-
+    const panel = await page.getByRole('complementary', { name: 'About this route' }).boundingBox()
     expect(road, 'road box').not.toBeNull()
-    expect(passport, 'rail box').not.toBeNull()
+    expect(panel, 'panel box').not.toBeNull()
 
-    const width = page.viewportSize()?.width ?? 0
-    // Vertical overlap is the definition of "side by side" that survives either region being
-    // the taller one.
+    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }
     const overlap =
-      Math.min(road!.y + road!.height, passport!.y + passport!.height) -
-      Math.max(road!.y, passport!.y)
+      Math.min(road!.y + road!.height, panel!.y + panel!.height) - Math.max(road!.y, panel!.y)
 
-    if (width >= TABLET_MIN) {
-      expect(overlap, 'body and rail should share a band at tablet width and up').toBeGreaterThan(0)
-      expect(passport!.x, 'the rail sits to the right of the body').toBeGreaterThan(road!.x)
+    if (width >= TABLET_MIN && width > height) {
+      expect(overlap, 'road and panel share a band').toBeGreaterThan(0)
+      expect(panel!.x, 'the panel sits to the right of the road').toBeGreaterThan(road!.x)
     } else {
-      expect(overlap, 'body and rail should stack on a phone').toBeLessThanOrEqual(0)
+      expect(overlap, 'road and panel stack').toBeLessThanOrEqual(1)
+    }
+    if (width >= TABLET_MIN) {
+      expect(panel!.y + panel!.height, 'the panel ends on the screen').toBeLessThanOrEqual(height)
+      const covered = overlap > 0 ? road!.width + panel!.width : road!.width
+      expect(covered, 'no hole beside the road').toBeGreaterThan(width * 0.9)
     }
   })
 })

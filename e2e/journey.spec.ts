@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { expect, test, type BrowserContext, type Browser } from '@playwright/test'
+import { expect, test, type BrowserContext, type Browser, type Locator, type Page } from '@playwright/test'
 
 import { generateHandle } from '../src/server/auth/handle'
 import { prisma } from '../src/server/db/client'
@@ -34,6 +34,29 @@ const seeded = !process.env.E2E_BASE_URL
  */
 const SESSION_COOKIE = 'authjs.session-token'
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3100'
+
+/** Opens the first stage of the followed route. One stage is open at a time, at `?step=`. */
+async function openFirstStage(page: Page): Promise<Locator> {
+  await page.getByRole('complementary', { name: /my journey/i }).locator('ol a').first().click()
+  await expect(page).toHaveURL(/\?step=/)
+  const form = stageForm(page)
+  await expect(form).toBeVisible()
+  return form
+}
+
+function stageForm(page: Page): Locator {
+  return page.locator('form').filter({ has: page.locator('input[name="status"]') })
+}
+
+/** Saves a note and proves the server has it, by reading it back after a reload. */
+async function saveNote(page: Page, form: Locator, note: string): Promise<void> {
+  await form.locator('textarea[name="privateNote"]').fill(note)
+  const saved = page.waitForResponse((response) => response.request().method() === 'POST')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await saved
+  await page.reload()
+  await expect(stageForm(page).locator('textarea[name="privateNote"]')).toHaveValue(note)
+}
 
 async function signedInContext(browser: Browser): Promise<{ context: BrowserContext; userId: string }> {
   const user = await prisma.user.create({
@@ -70,11 +93,11 @@ test.describe('a private journey', () => {
     await expect(page.getByText(/sign in to follow this route/i)).toBeVisible()
 
     // Assert the absence of the controls and data, not of words. `privateExplainer`
-    // legitimately reads "Your progress, dates and notes are visible only to you" — it is
+    // legitimately reads "Only you can see your progress, dates and notes" — it is
     // the sentence that *promises* privacy, and matching on its wording was a bad proxy for
     // matching on a leak.
     expect(await page.locator('textarea[name="privateNote"]').count()).toBe(0)
-    expect(await page.locator('select[name="status"]').count()).toBe(0)
+    expect(await page.locator('input[name="status"]').count()).toBe(0)
     expect(await page.getByText(/private to you/i).count()).toBe(0)
   })
 
@@ -86,7 +109,7 @@ test.describe('a private journey', () => {
     await page.getByRole('button', { name: /follow this route/i }).click()
 
     await expect(page.getByText(/private to you/i)).toBeVisible()
-    await expect(page.getByRole('heading', { name: /your progress/i })).toBeVisible()
+    await expect(page.getByText(/0 of \d+ stages done/i)).toBeVisible()
 
     /**
      * FR-25, invariant 6: there is nowhere to attach a document, on the whole page.
@@ -109,13 +132,17 @@ test.describe('a private journey', () => {
     expect(await page.locator('input[type="file"]').count()).toBe(0)
 
     // Record something private against the first step.
-    const firstStep = page.locator('form').filter({ has: page.locator('select[name="status"]') }).first()
-    await firstStep.locator('select[name="status"]').selectOption('completed')
+    const firstStep = await openFirstStage(page)
+    // Nineteen open forms made this page 8,875px tall. There is one now.
+    await expect(stageForm(page)).toHaveCount(1)
+    await firstStep.getByRole('radio', { name: 'Completed' }).check()
     await firstStep.locator('textarea[name="privateNote"]').fill('Collected at the DU office.')
     // The date they say it happened. It is what the completion prompt says back to them
     // instead of asking for it again, so the flow below depends on it being recorded here.
     await firstStep.locator('input[name="actualDate"]').fill('2026-03-12')
-    await firstStep.locator('button[type="submit"]').click()
+    await firstStep.getByRole('button', { name: 'Save' }).click()
+    // The question appears only once the server has the stage as done, so it marks the save.
+    await expect(page.getByRole('region', { name: /still accurate/i })).toBeVisible()
 
     /**
      * **Asserted on what the server sends back, not on what the follower typed.**
@@ -133,37 +160,21 @@ test.describe('a private journey', () => {
      * produced by typing, and none of them depends on how quickly the page refreshed in place.
      */
     await page.reload()
-    const savedStep = page
-      .locator('form')
-      .filter({ has: page.locator('select[name="status"]') })
-      .first()
-    await expect(savedStep.locator('select[name="status"]')).toHaveValue('completed')
+    const savedStep = stageForm(page)
+    await expect(savedStep.getByRole('radio', { name: 'Completed' })).toBeChecked()
     await expect(savedStep.locator('textarea[name="privateNote"]')).toHaveValue(
       'Collected at the DU office.',
     )
-    /*
-     * FR-42, §16.5: the prompt appears once the step is done, and only then.
-     *
-     * Rebuilt 2026-09-07 from four lines of small text into the panel it deserved, so these
-     * assertions cover what it now says as well as that it is there. The two additions are the
-     * point of the redesign:
-     *
-     *   the date, said back rather than asked for  — it comes from the progress row above,
-     *                                                which this test has just filled in
-     *   what the reader is being asked to do       — one tap to confirm, one to correct
-     *
-     * The "N people are following this route" line is deliberately NOT asserted here: on a
-     * fixture route with one follower there is nobody behind them, and the panel is meant to
-     * stay silent rather than say zero. `tests/db/self-confirmation.db.test.ts` proves the
-     * count itself against a route with several followers.
-     */
+    // FR-42, §16.5: asked once the stage is done, with the recorded date said back.
     const prompt = page.getByRole('region', { name: /was this step still accurate/i })
     await expect(prompt).toBeVisible()
-    await expect(prompt).toContainText(/you marked/i)
-    await expect(prompt).toContainText(/you were there on \d{4}-\d{2}-\d{2}/i)
-    await expect(prompt.getByRole('button', { name: /yes, everything here was still accurate/i }))
-      .toBeVisible()
+    await expect(prompt).toContainText('2026-03-12')
+    await expect(prompt.getByRole('button', { name: /still accurate/i })).toBeVisible()
     await expect(prompt.getByRole('link', { name: /something was different/i })).toBeVisible()
+
+    // Closing the stage returns to the list, which counts it.
+    await page.getByRole('link', { name: /close stage/i }).click()
+    await expect(page.getByText(/1 of \d+ stages done/i)).toBeVisible()
 
     await context.close()
   })
@@ -182,10 +193,8 @@ test.describe('a private journey', () => {
     await firstPage.getByRole('button', { name: /follow this route/i }).click()
 
     const secret = `only-mine-${randomUUID().slice(0, 8)}`
-    const form = firstPage.locator('form').filter({ has: firstPage.locator('select[name="status"]') }).first()
-    await form.locator('textarea[name="privateNote"]').fill(secret)
-    await form.locator('button[type="submit"]').click()
-    await expect(firstPage.getByText(secret)).toBeVisible()
+    const form = await openFirstStage(firstPage)
+    await saveNote(firstPage, form, secret)
 
     const second = await signedInContext(browser)
     const secondPage = await second.context.newPage()
@@ -198,6 +207,9 @@ test.describe('a private journey', () => {
     await secondPage.getByRole('button', { name: /follow this route/i }).click()
     const afterFollowing = await secondPage.locator('body').innerText()
     expect(afterFollowing).not.toContain(secret)
+    // Nor on the stage the note was written against.
+    const theirs = await openFirstStage(secondPage)
+    await expect(theirs.locator('textarea[name="privateNote"]')).toHaveValue('')
 
     await first.context.close()
     await second.context.close()
@@ -211,16 +223,39 @@ test.describe('a private journey', () => {
     await page.getByRole('button', { name: /follow this route/i }).click()
 
     const kept = `kept-${randomUUID().slice(0, 8)}`
-    const form = page.locator('form').filter({ has: page.locator('select[name="status"]') }).first()
-    await form.locator('textarea[name="privateNote"]').fill(kept)
-    await form.locator('button[type="submit"]').click()
-    await expect(page.getByText(kept)).toBeVisible()
+    const form = await openFirstStage(page)
+    await saveNote(page, form, kept)
 
+    await page.goto('/en/routes/e2e-test-route/journey')
+    await page.getByText(/manage this journey/i).click()
     await page.getByRole('button', { name: /stop following/i }).click()
+    await expect(page).toHaveURL(/\/routes\/e2e-test-route$/)
     await page.goto('/en/routes/e2e-test-route/journey')
     await page.getByRole('button', { name: /follow again/i }).click()
 
-    await expect(page.getByText(kept)).toBeVisible()
+    const again = await openFirstStage(page)
+    await expect(again.locator('textarea[name="privateNote"]')).toHaveValue(kept)
+
+    await context.close()
+  })
+
+  test('deleting a journey takes two deliberate steps', async ({ browser }) => {
+    const { context, userId } = await signedInContext(browser)
+    const page = await context.newPage()
+
+    await page.goto('/en/routes/e2e-test-route/journey')
+    await page.getByRole('button', { name: /follow this route/i }).click()
+    const confirm = page.getByRole('button', { name: /delete permanently/i })
+
+    await expect(page.getByText(/manage this journey/i)).toBeVisible()
+    await expect(confirm).toBeHidden()
+    await page.getByText(/manage this journey/i).click()
+    await expect(confirm).toBeHidden()
+    await page.getByText(/delete this journey/i).click()
+    await expect(page.getByText(/this cannot be undone/i)).toBeVisible()
+    await confirm.click()
+    await expect(page).toHaveURL(/\/routes\/e2e-test-route$/)
+    expect(await prisma.journey.count({ where: { userId } })).toBe(0)
 
     await context.close()
   })
@@ -231,6 +266,7 @@ test.describe('a private journey', () => {
 
     await page.goto('/en/routes/e2e-test-route/journey')
     await page.getByRole('button', { name: /follow this route/i }).click()
+    await page.getByText(/manage this journey/i).click()
     await page.getByRole('button', { name: /mark this journey completed/i }).click()
 
     await expect(page.getByText(/the platform does not verify it/i)).toBeVisible()

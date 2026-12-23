@@ -3,6 +3,15 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { AddStepForm, ContributionInvitation } from '@/components/contribute'
+import { DISCLOSURE } from '@/components/form-parts'
+import { FlagDuplicateForm } from '@/components/lifecycle'
+import { NeedsHelp } from '@/components/needs-help'
+import { RouteBar, RouteNotices } from '@/components/route-context'
+import { RouteField } from '@/components/route-map'
+import { StageConnections, StageSteps } from '@/components/stage-panel'
+import { STAGE_SORTS, StageTable, type StageSort } from '@/components/stage-table'
+import { RouteAbout, StartHere } from '@/components/start-here'
+import { StepFields } from '@/components/step-fields'
 import {
   ConnectionList,
   ConnectStepsForm,
@@ -11,20 +20,15 @@ import {
   ReviseStepForm,
   StepArchiveControl,
 } from '@/components/structure'
-import { ContentColumn } from '@/components/layout'
-import { Panel } from '@/components/ui'
-import { FlagDuplicateForm } from '@/components/lifecycle'
-import { NeedsHelp } from '@/components/needs-help'
-import { RouteContext } from '@/components/route-context'
-import { RouteMap } from '@/components/route-map'
-import { StartHere } from '@/components/start-here'
-import { StepFields } from '@/components/step-fields'
-import { StepIndexRail } from '@/components/step-index'
+import { RoutePassportPanel } from '@/components/trust'
+import { Disclosure } from '@/components/ui'
+import { PanelHead, Workspace } from '@/components/workspace'
 import { isLocale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries/en'
 import { getDictionary } from '@/i18n/get-dictionary'
-import { CATEGORY_STYLE, ROAD, layout } from '@/renderer'
+import { layout, ROAD } from '@/renderer'
 import { currentViewer } from '@/server/auth'
+import { getRouteFacts, type OfficialFact } from '@/server/routes/facts'
 import type { RouteDetail } from '@/server/routes/read'
 import {
   getRouteBySlug,
@@ -37,28 +41,15 @@ import {
 import { flagDuplicateAction } from './actions'
 
 /**
- * The route overview — FR-03, FR-06, FR-09, VR-03, VR-04, VR-05.
+ * A route on one screen: a bar, the road, and a panel (FR-03, FR-06, FR-09, VR-03 to VR-05).
  *
- * One coherent, vertically scrollable journey. The ribbon in search results and this road are
- * drawn by the same renderer from the same graph, so opening a route unfolds the same object
- * rather than navigating to a disconnected detail page (D-33, invariant 25).
- *
- * A step expands in place via `?step=<id>` rather than client state, so the expansion is
- * deep-linkable, shareable and works with JavaScript disabled — and the road stays on screen
- * above it, so inspecting a step never feels like leaving the route (§8.3).
- *
- * Reading remains anonymous. The session only determines which contribution controls appear.
+ * What is open lives in the address. `?step=` opens a stage in the panel, `?view=table` shows
+ * the same stages as rows, `?sort=` orders those rows. Every state can be shared and works
+ * without JavaScript. Reading is anonymous; the session only adds the editing controls.
  */
 export const dynamic = 'force-dynamic'
 
-/**
- * The route's own name in the browser tab - Phase 12.
- *
- * A reader comparing three routes has three tabs; identical titles make that impossible to
- * work with, and a bookmark or a shared link carries the same title into somebody else's
- * history. `notPublished` rather than a blank for a route that does not exist, so a broken
- * link is legible in a tab too.
- */
+/** The route's own name, so three open tabs can be told apart. */
 export async function generateMetadata({
   params,
 }: {
@@ -70,6 +61,15 @@ export async function generateMetadata({
   const route = await getRouteBySlug(slug)
   if (route === null) return { title: t.notPublished.title }
   return { title: route.title, description: route.summary ?? t.meta.description }
+}
+
+/** A fact short enough for the map, cut at a word. */
+function shortFact(fact: OfficialFact, t: Dictionary): string {
+  const labels: Partial<Record<OfficialFact['category'], string>> = t.route.factLabel
+  const text = `${labels[fact.category] ?? t.fieldCategory[fact.category]}: ${fact.value}`
+  if (text.length <= 34) return text
+  const cut = text.slice(0, 34)
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 20)).replace(/[\s,;:.(–-]+$/, '')}…`
 }
 
 export default async function RoutePage({
@@ -86,234 +86,304 @@ export default async function RoutePage({
   const route = await getRouteBySlug(slug)
   if (!route) notFound()
 
-  const viewer = await currentViewer()
   const query = await searchParams
-  const requested = Array.isArray(query.step) ? query.step[0] : query.step
-  const openStep = route.steps.find((s) => s.id === requested) ?? null
-  const fields = openStep ? await getStepFields(openStep.id) : []
-  const stepHrefs = Object.fromEntries(route.steps.map((step) => [
-    step.id, `/${locale}/routes/${route.slug}?step=${encodeURIComponent(step.id)}#route-step-info`,
-  ]))
+  const one = (name: string) => {
+    const value = query[name]
+    return Array.isArray(value) ? value[0] : value
+  }
+  const view = one('view') === 'table' ? 'table' : 'map'
+  const sort: StageSort = STAGE_SORTS.find((name) => name === one('sort')) ?? 'order'
+  const openStep = route.steps.find((step) => step.id === one('step')) ?? null
 
-  /*
-   * The first stage, and the two after it, in the road's own order.
-   *
-   * `route.steps` is ordered by id, which is creation order and only coincidentally the order
-   * somebody walks the route. `layout()` computes the canonical ordering the road draws, so
-   * taking it from there is what keeps "start here" and the picture agreeing.
-   */
-  const ordered = layout(route.graph, ROAD)
-    .nodes.slice()
-    .sort((a, b) => a.ordinal - b.ordinal)
+  const [viewer, attention, facts, fields] = await Promise.all([
+    currentViewer(),
+    routeAttention(route.id),
+    getRouteFacts(route.id),
+    openStep === null ? [] : getStepFields(openStep.id),
+  ])
 
-  const asStartStep = (node: (typeof ordered)[number]) => ({
-    id: node.step.id,
-    label: node.step.label,
-    href: stepHrefs[node.step.id] ?? `/${locale}/routes/${route.slug}`,
-    durationLabel:
-      node.step.typicalDurationDays == null
-        ? null
-        : t.route.durationShort(node.step.typicalDurationDays),
-  })
+  // Changing one part of the address keeps the others, so opening a stage keeps the table.
+  const href = (change: { step?: string | null; view?: string; sort?: StageSort }) => {
+    const next = { step: openStep?.id ?? null, view, sort, ...change }
+    const search = new URLSearchParams()
+    if (next.view === 'table') search.set('view', 'table')
+    if (next.view === 'table' && next.sort !== 'order') search.set('sort', next.sort)
+    if (next.step !== null) search.set('step', next.step)
+    const text = search.toString()
+    return `/${locale}/routes/${route.slug}${text === '' ? '' : `?${text}`}`
+  }
 
-  // The road's order, for the needs-help list (Phase 15).
-  const stepOrder = new Map(ordered.map((node) => [node.step.id, node.ordinal]))
-  const attention = await routeAttention(route.id)
+  // The road's order and numbers, for everything on the page that names a stage.
+  const ordered = [...layout(route.graph, ROAD).nodes].sort((a, b) => a.ordinal - b.ordinal)
+  const stepHrefs = Object.fromEntries(
+    ordered.map((node) => [node.step.id, href({ step: node.step.id })]),
+  )
+  const openIndex = ordered.findIndex((node) => node.step.id === openStep?.id)
+  const openNode = ordered[openIndex]
 
-  const start =
-    ordered.length === 0
-      ? null
-      : { first: asStartStep(ordered[0]!), next: ordered.slice(1, 3).map(asStartStep) }
-
-  // Candidates for a duplicate flag: routes on the same origin/destination/level pair, which
-  // is the only pair that could plausibly describe the same journey (§40.1). Excludes this
-  // route and anything already merged away, so the list offers no dead ends.
-  //
-  // Page one only, since Phase 12D gave search a page size. A duplicate-flag picker is a
-  // shortlist a person reads, not an index — if the right route is not among the most recent
-  // dozen on this exact pair, the honest answer is that this control cannot help and the
-  // flag belongs on the other route instead.
-  const siblings = (
-    await searchRoutes({
-      originCountry: route.originCountry,
-      destinationCountry: route.destinationCountry,
-      studyLevel: route.studyLevel,
-    })
-  ).routes.filter((candidate) => candidate.id !== route.id)
-
-  return (
-    <RouteContext
-      route={route}
-      dictionary={t}
-      locale={locale}
-      tab="overview"
-      /*
-       * The index moves into the rail — Phase 12H, VR-04 and VR-13.
-       *
-       * It had been a full-width list stacked *below* the road, naming the same stages the
-       * road had just drawn: 984px of a 3,439px page, read after scrolling past the thing it
-       * duplicates, while about a thousand pixels of right-hand column sat empty beside it.
-       * Both mockups put it in a column next to the route, and both are right for a reason
-       * beyond tidiness — a reader who has opened stage 4 and wants stage 5 should not have to
-       * scroll back past a wrapping road to find it.
-       */
-      rail={
-        <StepIndexRail
+  const panel =
+    openStep === null || openNode === undefined ? (
+      <>
+        <PanelHead title={t.route.factsLabel} />
+        <RouteSummary
           route={route}
           locale={locale}
-          selectedStepId={openStep?.id}
+          signedIn={viewer !== null}
           dictionary={t}
+          trust={
+            <>
+              <RoutePassportPanel
+                trust={route.trust}
+                sources={facts.byGroup}
+                needsHelpHref="#needs-help"
+                dictionary={t}
+              />
+              <NeedsHelp
+                attention={attention}
+                locale={locale}
+                slug={route.slug}
+                stepOrder={new Map(ordered.map((node) => [node.step.id, node.ordinal]))}
+                dictionary={t}
+              />
+            </>
+          }
+          start={
+            ordered[0] === undefined ? null : (
+              <StartHere
+                label={ordered[0].step.label}
+                duration={
+                  ordered[0].step.typicalDurationDays === null
+                    ? null
+                    : t.route.durationShort(ordered[0].step.typicalDurationDays)
+                }
+                href={stepHrefs[ordered[0].step.id]!}
+                dictionary={t}
+              />
+            )
+          }
         />
-      }
-    >
-      {/*
-        Where to begin, before the road rather than after it.
-
-        `orderedSteps` comes from `layout()` — the same pass the road itself uses — so this can
-        never disagree with the drawing above it, and a contributor reordering the route at 2am
-        changes both with no developer involved (invariant 24). Deriving the order here by hand
-        would have been a second ordering rule, free to drift from the first.
-      */}
-      {start === null ? null : (
-        <section className="mb-5">
-          <StartHere first={start.first} next={start.next} dictionary={t} />
-        </section>
-      )}
-
-      <section>
-        <h2 className="mb-3 text-section font-semibold text-ink-900">{t.route.roadLabel}</h2>
-        <RouteMap
-          route={route}
-          dictionary={t}
-          selectedStepId={openStep?.id}
-          stepHrefs={stepHrefs}
+      </>
+    ) : (
+      <>
+        <PanelHead
+          title={`${openNode.ordinal}. ${openStep.label}`}
+          meta={[
+            t.stepCategory[openNode.step.category],
+            openStep.typicalDurationDays === null
+              ? t.route.timingUnknown
+              : t.route.durationShort(openStep.typicalDurationDays),
+            openStep.earliestStartOffsetDays === null
+              ? null
+              : t.route.startsAfterShort(openStep.earliestStartOffsetDays),
+          ]
+            .filter((part) => part !== null)
+            .join(' · ')}
+          closeHref={`${href({ step: null })}#stage-${openStep.id}`}
+          closeLabel={t.field.close}
         />
-      </section>
-
-      {/* Selected information immediately follows its map, rather than appearing after every
-          index row on a phone. All original URLs and contribution controls remain available. */}
-      <section id="route-step-info" className="mt-5 scroll-mt-6">
-        {openStep === null ? (
-          <p className="border-l-2 border-hairline py-2 pl-4 text-sm text-ink-500">
-            {t.route.selectAStep}
-          </p>
-        ) : (
-          <div
-            className="rounded-panel border border-hairline border-t-4 bg-surface p-4 sm:p-5"
-            style={{ borderTopColor: CATEGORY_STYLE[openStep.category as keyof typeof CATEGORY_STYLE].line }}
-          >
-            <div className="sticky top-0 z-10 mb-5 flex items-start justify-between gap-4 border-b border-hairline bg-surface py-4">
-              <div>
-                <p className="text-micro font-medium uppercase tracking-wide text-ink-500">
-                  {t.route.selectedStep} · {t.stepCategory[openStep.category as keyof typeof t.stepCategory]}
-                </p>
-                <h2 className="mt-1 text-section font-semibold text-ink-900">{openStep.label}</h2>
-                <p className="mt-1 text-meta text-ink-500">
-                  {t.route.fieldCount(openStep.fieldCount)}
-                  {openStep.typicalDurationDays === null
-                    ? ''
-                    : ` · ${t.route.durationShort(openStep.typicalDurationDays)}`}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-2">
-                <a href="#route-map" className="py-1 text-meta text-brand-700 underline">{t.route.backToMap}</a>
-                <Link href={`/${locale}/routes/${route.slug}#route-map`} className="py-1 text-meta text-brand-700 underline">
-                  {t.route.closeStep}
-                </Link>
-              </div>
-            </div>
-            <StepFields
-              step={openStep}
-              fields={fields}
-              route={route}
-              locale={locale}
-              signedIn={viewer !== null}
+        <div id="route-step-info" className="scroll-mt-48 space-y-5 px-5 pt-2 pb-8">
+          <div className="space-y-2">
+            <StageSteps ordered={ordered} index={openIndex} hrefs={stepHrefs} dictionary={t} />
+            <StageConnections
+              graph={route.graph}
+              stepId={openStep.id}
+              ordered={ordered}
+              hrefs={stepHrefs}
               dictionary={t}
             />
           </div>
-        )}
-      </section>
+          <StepFields
+            step={openStep}
+            fields={fields}
+            route={route}
+            locale={locale}
+            signedIn={viewer !== null}
+            dictionary={t}
+          />
+          <StageSteps ordered={ordered} index={openIndex} hrefs={stepHrefs} dictionary={t} />
+          {/* Said here too: a stage without warnings must not read as approved (invariant 12). */}
+          <p className="text-meta text-ink-500">{t.trust.passport.noVerificationClaim}</p>
+        </div>
+      </>
+    )
 
-      {/* Phase 15. What the passport counts, as a list that leads to each field. Below the
-          step it would open, so following a link keeps the road on screen above it. */}
-      <NeedsHelp
-        attention={attention}
-        locale={locale}
-        slug={route.slug}
-        stepOrder={stepOrder}
-        dictionary={t}
-      />
+  return (
+    <Workspace
+      bar={
+        <RouteBar
+          route={route}
+          dictionary={t}
+          locale={locale}
+          tab="overview"
+          actions={
+            <ViewSwitch
+              view={view}
+              mapHref={href({ view: 'map' })}
+              tableHref={href({ view: 'table' })}
+              dictionary={t}
+            />
+          }
+        />
+      }
+      panel={panel}
+      panelLabel={openStep === null ? t.route.factsLabel : openStep.label}
+      open={openNode !== undefined}
+      sheet={view === 'table' && ordered.length > 0}
+    >
+      {view === 'table' && ordered.length > 0 ? (
+        <StageTable
+          nodes={ordered}
+          sort={sort}
+          sortHrefs={{
+            order: href({ sort: 'order' }),
+            time: href({ sort: 'time' }),
+            start: href({ sort: 'start' }),
+            category: href({ sort: 'category' }),
+          }}
+          stepHrefs={stepHrefs}
+          selectedStepId={openStep?.id}
+          officialByStep={facts.officialByStep}
+          dictionary={t}
+        />
+      ) : (
+        <RouteField
+          graph={route.graph}
+          dictionary={t}
+          selectedStepId={openStep?.id}
+          stepHrefs={stepHrefs}
+          details={
+            new Map(
+              [...facts.officialFacts].map(([id, list]) => [
+                id,
+                list.map((fact) => shortFact(fact, t)),
+              ]),
+            )
+          }
+        />
+      )}
+    </Workspace>
+  )
+}
 
-      {/*
-        VR-09's "Build Your Road", where the road is — Phase 12E, FR-14.
+/** The same stages as a map or as a table. Two addresses, so both can be shared. */
+function ViewSwitch({
+  view,
+  mapHref,
+  tableHref,
+  dictionary: t,
+}: {
+  view: 'map' | 'table'
+  mapHref: string
+  tableHref: string
+  dictionary: Dictionary
+}) {
+  const options = [
+    { id: 'map', label: t.route.viewMap, href: mapHref },
+    { id: 'table', label: t.route.viewTable, href: tableHref },
+  ]
+  return (
+    <nav aria-label={t.route.viewLabel} className="vx-slot flex rounded-panel border border-hairline bg-surface-muted p-0.5 text-meta">
+      {options.map((option) => (
+        <Link
+          key={option.id}
+          href={option.href}
+          aria-current={option.id === view ? 'true' : undefined}
+          className={`vx-press inline-flex min-h-10 items-center rounded-control px-3 transition-colors lg:min-h-8 ${
+            option.id === view
+              ? 'bg-surface font-medium text-ink-900 shadow-panel'
+              : 'text-ink-700 hover:text-ink-900'
+          }`}
+        >
+          {option.label}
+        </Link>
+      ))}
+    </nav>
+  )
+}
 
-        The mockup makes this a panel of its own with a title, an instruction and the step
-        strip beneath it. It had been three small disclosures hanging off the bottom of the
-        route index with no heading between them and the index above, which is why the one
-        capability that turns an empty experimental route into a usable one read as
-        housekeeping. It is the opposite: for a route somebody created five minutes ago it is
-        the whole point of the page.
-
-        The strip itself is not repeated here. It is already at the top of this page, drawn by
-        the renderer from the same graph — which is exactly what VR-09's preview pane is
-        approximating, and repeating it would be a second copy that could disagree.
-      */}
-      <Panel as="section" tone="sunken" className="mt-8">
-        <h2 className="text-section font-semibold tracking-tight text-ink-900">
-          {t.contribute.buildRoadTitle}
-        </h2>
-        <ContentColumn width="reading">
-          <p className="mt-1 text-sm leading-6 text-ink-700">{t.contribute.buildRoadLede}</p>
-        </ContentColumn>
-
-        {viewer === null ? (
+/** The panel while no stage is open. */
+function RouteSummary({
+  route,
+  locale,
+  signedIn,
+  trust,
+  start,
+  dictionary: t,
+}: {
+  route: RouteDetail
+  locale: string
+  signedIn: boolean
+  trust: React.ReactNode
+  start: React.ReactNode
+  dictionary: Dictionary
+}) {
+  return (
+    <div className="space-y-6 px-5 pt-4 pb-6">
+      <div>
+        <RouteAbout route={route} dictionary={t} />
+        <RouteNotices route={route} dictionary={t} locale={locale} />
+      </div>
+      {start}
+      <div className="space-y-2">{trust}</div>
+      <div className="border-t border-hairline">
+        {signedIn ? (
+          // Open on a route without stages, where adding the first one is the only thing to do.
+          <Disclosure
+            summary={t.route.editTitle}
+            open={route.stepCount === 0}
+            className={DISCLOSURE}
+          >
+            <div className="pb-4">
+              <AddStepForm route={route} locale={locale} dictionary={t} />
+              <MaintainRoad route={route} locale={locale} dictionary={t} />
+              <DuplicateFlag route={route} locale={locale} dictionary={t} />
+            </div>
+          </Disclosure>
+        ) : (
           <ContributionInvitation
             dictionary={t}
             locale={locale}
             next={`/${locale}/routes/${route.slug}`}
           />
-        ) : (
-          <>
-            <AddStepForm route={route} locale={locale} dictionary={t} />
-            {/* Phase 12E, audit F6 — the rest of what the revision engine can already do,
-                finally reachable. Loaded only for a signed-in viewer, so an anonymous read
-                costs exactly what it did before. */}
-            <MaintainRoad route={route} locale={locale} dictionary={t} />
-          </>
         )}
-      </Panel>
-
-      {/* §40.4 — flagging a likely duplicate. Sits at the foot of the route, below the
-          content it is about, because it is housekeeping rather than something a reader
-          came for. */}
-      <FlagDuplicateForm
-        route={route}
-        candidates={siblings}
-        locale={locale}
-        signedIn={viewer !== null}
-        action={flagDuplicateAction}
-        dictionary={t}
-      />
-    </RouteContext>
+      </div>
+    </div>
   )
 }
 
 /**
- * Everything a contributor can do to the *shape* of this route — Phase 12E, audit F6.
- *
- * ─────────────────────────────────────────────────────────────────────────────────────────
- * **Its own async component, so an anonymous reader never pays for it.**
- *
- * `getRouteStructure` is a second pair of queries carrying every step and connection
- * including the archived ones, plus a revision id on each so an edit can declare what it was
- * based on. A reader needs none of that, and the route page is the hottest query in the
- * product. Rendering this only inside the signed-in branch means the read path is exactly as
- * heavy as it was, and React streams this region in beside the rest rather than blocking it.
- *
- * **Inside the route, not on a page of its own.** CLAUDE.md §7.1: a short transient action is
- * a disclosure or a drawer, never a page transition — and a contributor correcting a stage
- * should be able to see the road they are correcting. Every control below is a `<details>`
- * containing a plain form that posts and works with JavaScript disabled.
+ * Flag this route as the same journey as another. Only routes with the same countries and
+ * study level can be (§40.1), so the list is one page of those.
+ */
+async function DuplicateFlag({
+  route,
+  locale,
+  dictionary: t,
+}: {
+  route: RouteDetail
+  locale: string
+  dictionary: Dictionary
+}) {
+  const { routes } = await searchRoutes({
+    originCountry: route.originCountry,
+    destinationCountry: route.destinationCountry,
+    studyLevel: route.studyLevel,
+  })
+  return (
+    <FlagDuplicateForm
+      route={route}
+      candidates={routes.filter((candidate) => candidate.id !== route.id)}
+      locale={locale}
+      signedIn
+      action={flagDuplicateAction}
+      dictionary={t}
+    />
+  )
+}
+
+/**
+ * Everything a contributor can do to the shape of this route (FR-14, FR-21). Its own component
+ * so an anonymous reader never pays for the second read of the structure.
  */
 async function MaintainRoad({
   route,
@@ -327,16 +397,8 @@ async function MaintainRoad({
   const structure = await getRouteStructure(route.id)
 
   return (
-    <section className="mt-6 border-t border-hairline pt-5">
-      <h3 className="text-panel font-semibold text-ink-900">{t.structure.maintainTitle}</h3>
-      <ContentColumn width="reading">
-        <p className="mt-1 text-meta leading-5 text-ink-500">{t.structure.maintainLede}</p>
-      </ContentColumn>
-
-      {/* What is still unfinished — shown, never enforced (§7.3). A cycle or a duplicate
-          connection cannot appear here: the revision service refuses to commit either. */}
+    <div className="mt-2">
       <IncompleteRoadNotice structure={structure} dictionary={t} />
-
       <ReviseRouteForm route={route} structure={structure} locale={locale} dictionary={t} />
       <ConnectStepsForm
         structure={structure}
@@ -350,18 +412,11 @@ async function MaintainRoad({
         locale={locale}
         dictionary={t}
       />
-
-      <details className="mt-3">
-        <summary className="cursor-pointer list-none text-meta font-medium text-brand-700 underline decoration-hairline underline-offset-2">
-          {t.structure.reviseStep}
-        </summary>
-        <ul className="mt-2 space-y-3">
+      <Disclosure summary={t.structure.reviseStep} className={DISCLOSURE}>
+        <ul className="mt-2 divide-y divide-hairline border-y border-hairline">
           {structure.steps.map((step) => (
-            <li
-              key={step.id}
-              className="rounded-control border border-hairline bg-surface px-3 py-2"
-            >
-              <p className="text-sm font-medium text-ink-900">
+            <li key={step.id} className="py-2">
+              <p className="text-body font-medium text-ink-900">
                 {step.label}
                 {step.archived ? (
                   <span className="ml-2 text-meta font-normal text-ink-500">
@@ -369,24 +424,27 @@ async function MaintainRoad({
                   </span>
                 ) : null}
               </p>
-              {step.archived ? null : (
-                <ReviseStepForm
+              <div className="flex flex-wrap items-start gap-x-4">
+                {step.archived ? null : (
+                  <ReviseStepForm
+                    step={step}
+                    routeSlug={route.slug}
+                    locale={locale}
+                    dictionary={t}
+                  />
+                )}
+                <StepArchiveControl
                   step={step}
                   routeSlug={route.slug}
                   locale={locale}
                   dictionary={t}
                 />
-              )}
-              <StepArchiveControl
-                step={step}
-                routeSlug={route.slug}
-                locale={locale}
-                dictionary={t}
-              />
+              </div>
             </li>
           ))}
         </ul>
-      </details>
-    </section>
+      </Disclosure>
+      <p className="mt-3 text-meta text-ink-500">{t.structure.maintainLede}</p>
+    </div>
   )
 }

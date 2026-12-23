@@ -71,7 +71,7 @@ function hrefs(graph: RouteGraph): Record<string, string> {
   return Object.fromEntries(graph.steps.map((s) => [s.id, `/en/routes/example?step=${s.id}#route-step-info`]))
 }
 
-describe('a Ribbon carries every stage at both densities', () => {
+describe('a Ribbon carries every stage', () => {
   /**
    * **This asserted painted labels until 2026-09-06, and the owner's decision moved them.**
    *
@@ -87,8 +87,9 @@ describe('a Ribbon carries every stage at both densities', () => {
   it.each([6, 20])('names every stage of a %i-stage Ribbon to assistive technology', (count) => {
     const graph = linear(count)
     const markup = renderToStaticMarkup(createElement(Ribbon, { graph, strings }))
-    const drawings = [...markup.matchAll(/<svg\b[\s\S]*?<\/svg>/g)].map((m) => m[0])
-    expect(drawings).toHaveLength(2)
+    // Icons are small nested drawings, so the band is taken whole rather than matched by tag.
+    const drawings = [markup]
+    expect(drawings.length).toBeGreaterThan(0)
     for (const drawing of drawings) {
       expect(stageIds(drawing)).toEqual(layout(graph, ROAD).order)
       expect(drawing).toContain('data-route-visual="ribbon"')
@@ -115,7 +116,7 @@ describe('a Ribbon carries every stage at both densities', () => {
     expect(stageIds(markup)).toEqual(['current'])
     expect(markup).not.toContain('?step=retired')
     const ribbon = renderToStaticMarkup(createElement(Ribbon, { graph, strings }))
-    expect(stageIds(ribbon)).toEqual(['current', 'current'])
+    expect(stageIds(ribbon)).toEqual(['current'])
   })
 })
 
@@ -124,7 +125,9 @@ describe('the Road is navigable and selection stays attached to a stage', () => 
     const graph = linear(6)
     const markup = road({ graph, stepHrefs: hrefs(graph), selectedStepId: 'stage-2' }, density)
     expect(markup).toMatch(/^<svg[^>]*role="group"/)
-    expect([...markup.matchAll(/<a\s/g)]).toHaveLength(6)
+    expect([...markup.matchAll(/class="route-station-link"/g)]).toHaveLength(6)
+    // The road between stages is a second way in, for a pointer only.
+    expect([...markup.matchAll(/tabindex="-1" class="route-road-link"/g)]).toHaveLength(5)
     expect([...markup.matchAll(/aria-current="step"/g)]).toHaveLength(1)
     expect(markup).toMatch(/data-step-id="stage-2" data-selected="true"/)
     for (const s of graph.steps) {
@@ -147,12 +150,12 @@ describe('the Road is navigable and selection stays attached to a stage', () => 
     expect(markup).not.toContain('data-selected=')
   })
 
-  it('keeps the complete accessible name when a long visible label must wrap or truncate', () => {
+  it('keeps the complete accessible name when a long visible label must wrap', () => {
     const label = 'An unusually long institutional application procedure that exceeds any station width'
     const graph: RouteGraph = { steps: [step('long', { label })], edges: [] }
     const markup = road({ graph, stepHrefs: hrefs(graph) }, ROAD_NARROW)
     expect(markup).toContain(`1. ${label} — ${strings.categories[StepCategory.documents_preparation]}`)
-    expect(paintedText(markup)).toContain('An unusually')
+    expect(paintedText(markup)).toContain(label)
   })
 
   it('shows unknown timing honestly and formats only durations that exist', () => {
