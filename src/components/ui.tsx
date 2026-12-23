@@ -415,7 +415,7 @@ export function TabNav({
 }) {
   return (
     <nav aria-label={label} className="mt-4 border-b border-hairline">
-      <ul className="-mb-px flex flex-wrap gap-x-1">
+      <ul className="-mb-px flex flex-wrap gap-x-6">
         {tabs.map((tab) => (
           <li key={tab.href}>
             <Link
@@ -423,8 +423,8 @@ export function TabNav({
               aria-current={tab.current ? 'page' : undefined}
               className={
                 tab.current
-                  ? 'inline-flex min-h-11 items-center border-b-2 border-brand-700 px-3 text-body font-medium text-ink-900'
-                  : 'inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-body text-ink-500 hover:border-hairline hover:text-ink-900'
+                  ? 'inline-flex min-h-11 items-center border-b-2 border-brand-700 text-body font-medium text-ink-900'
+                  : 'inline-flex min-h-11 items-center border-b-2 border-transparent text-body text-ink-500 hover:border-hairline hover:text-ink-900'
               }
             >
               {tab.label}
