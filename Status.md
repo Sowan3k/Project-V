@@ -36,6 +36,8 @@ the old Neon account. Supabase was prepared first and then dropped, because its 
 - It is linked in Vercel under Storage with the prefix `VINDESHIEXPRESS`, beside the old one, because Vercel
   does not let two linked databases share a name. `src/lib/database-address.ts` prefers it as soon as it is
   there. Unlinking it puts the site back on the old database.
+- **The site runs in Singapore now** (`vercel.json`), because the new database is there. From Washington
+  one small query took 1.6 seconds. From Singapore it takes 0.1. Move both together or neither.
 - **Vercel now applies migrations before it builds** (`vercel-build`, `scripts/db/prepare-deploy.ts`).
   Vercel already holds the address, so nobody copies a password. If a migration fails the build
   fails, and the live version stays live.
