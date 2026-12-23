@@ -109,7 +109,7 @@ export function OwnChoice({
 }
 
 const SWATCH =
-  'relative flex size-11 cursor-pointer items-center justify-center rounded-control transition-colors hover:bg-surface-muted has-checked:bg-surface has-checked:ring-2 has-checked:ring-brand-700 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-700 lg:size-9'
+  'relative flex h-11 min-w-0 cursor-pointer items-center justify-center rounded-control transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-700 lg:h-9'
 
 /** What kind of stage it is. For a kind of their own: its name, its icon, its colour, and how that looks. */
 export function StageKindFields({
@@ -158,12 +158,31 @@ export function StageKindFields({
       whenTicked={whenTicked}
       onName={setName}
     >
-      <div data-own-look className="col-span-full grid gap-4 rounded-control bg-surface-muted p-4">
-        <fieldset>
+      <div data-own-look className="@container col-span-full rounded-control bg-surface-muted p-4">
+        {/* Under the name, so it is in sight while the icon and the colour change. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-hairline pb-4">
+          <p className="text-meta text-ink-700">{t.preview}</p>
+          <p
+            data-own-preview
+            className="inline-flex max-w-full items-center gap-2 rounded-control py-1.5 pr-3 pl-1.5 text-meta font-semibold"
+            style={{ backgroundColor: style.fill, color: style.ink }}
+          >
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="shrink-0">
+              <rect width="24" height="24" rx="6" fill={style.line} />
+              <CategoryIcon style={style} cx={12} cy={12} size={15} colour="var(--color-surface)" />
+            </svg>
+            <span className="min-w-0 break-words">{name || t.kinds.other_stage}</span>
+          </p>
+        </div>
+        <fieldset className="mt-4">
           <legend className="text-meta font-medium text-ink-900">{t.icon}</legend>
-          <div className="mt-1 -ml-1 flex flex-wrap gap-1">
+          <div className="mt-1 grid max-w-96 grid-cols-6 gap-1 @xs:grid-cols-8">
             {OWN_KIND_ICONS.map((id) => (
-              <label key={id} title={t.icons[id]} className={SWATCH}>
+              <label
+                key={id}
+                title={t.icons[id]}
+                className={`${SWATCH} hover:bg-surface has-checked:bg-surface has-checked:ring-2 has-checked:ring-brand-700`}
+              >
                 <input
                   type="radio"
                   name={`ownIcon${row}`}
@@ -180,9 +199,9 @@ export function StageKindFields({
             ))}
           </div>
         </fieldset>
-        <fieldset>
+        <fieldset className="mt-4">
           <legend className="text-meta font-medium text-ink-900">{t.tone}</legend>
-          <div className="mt-1 -ml-1 flex flex-wrap gap-1">
+          <div className="mt-1 grid max-w-96 grid-cols-6 gap-1 @xs:grid-cols-8">
             {OWN_KIND_TONES.map((id) => (
               <label key={id} title={t.tones[id]} className={SWATCH}>
                 <input
@@ -192,31 +211,17 @@ export function StageKindFields({
                   aria-label={t.tones[id]}
                   checked={tone === id}
                   onChange={() => setTone(id)}
-                  className="absolute inset-0 cursor-pointer opacity-0"
+                  className="peer absolute inset-0 cursor-pointer opacity-0"
                 />
                 <span
                   aria-hidden="true"
-                  className="size-6 rounded-full"
+                  className="size-6 rounded-full outline-offset-3 outline-brand-700 peer-checked:outline-2"
                   style={{ backgroundColor: OWN_TONE[id].line }}
                 />
               </label>
             ))}
           </div>
         </fieldset>
-        <div>
-          <p className="text-meta text-ink-700">{t.preview}</p>
-          <p
-            data-own-preview
-            className="mt-1.5 inline-flex max-w-full items-center gap-2 rounded-control py-1.5 pr-3 pl-1.5 text-meta font-semibold"
-            style={{ backgroundColor: style.fill, color: style.ink }}
-          >
-            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" className="shrink-0">
-              <rect width="24" height="24" rx="6" fill={style.line} />
-              <CategoryIcon style={style} cx={12} cy={12} size={15} colour="var(--color-surface)" />
-            </svg>
-            <span className="min-w-0 break-words">{name || t.kinds.other_stage}</span>
-          </p>
-        </div>
       </div>
     </OwnChoice>
   )

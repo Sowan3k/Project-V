@@ -130,7 +130,7 @@ function FieldRow({
   return (
     <li
       id={`field-${field.id}`}
-      className="-mx-3 scroll-mt-28 rounded-control px-3 py-4 transition-colors target:bg-brand-50 hover:bg-surface-muted focus-within:bg-surface-muted"
+      className="-mx-3 scroll-mt-28 rounded-control px-3 py-4 target:bg-brand-50"
     >
       <p className="text-meta font-medium text-ink-700">{informationName(field, t)}</p>
       {/* A withheld value never leaves the server (FR-36). */}

@@ -635,6 +635,47 @@ select.vx-field:disabled {
   font-weight: 600;
 }
 
+/* The way on stays in reach however long the part is. A low window has no room for it. */
+.vx-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-hairline);
+  background-color: var(--color-surface);
+  padding-block: 0.875rem;
+}
+
+@media (max-width: 39.98rem) {
+  .vx-form-actions > :first-child {
+    flex: 1;
+  }
+}
+
+@media (min-height: 32rem) {
+  .vx-form-actions {
+    --under: 0px;
+    position: sticky;
+    z-index: 10;
+    bottom: var(--under);
+  }
+
+  /* Whatever takes the focus stops above the bar. */
+  html:has(.vx-form-actions) {
+    scroll-padding-bottom: 6rem;
+  }
+}
+
+@media (min-height: 32rem) and (max-width: 767.98px) {
+  .vx-form-actions {
+    --under: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+
+  html:has(.vx-form-actions) {
+    scroll-padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Zoom buttons need a script; without one they are not offered. */
 @media (scripting: none) {
   .vx-script {
@@ -1009,6 +1050,8 @@ select.vx-field:disabled {
 
   details[open]::details-content {
     block-size: auto;
+    /* Room for the ring of a control that fills the width. */
+    overflow-clip-margin: 0.25rem;
   }
 }
 
