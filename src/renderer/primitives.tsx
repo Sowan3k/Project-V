@@ -186,9 +186,9 @@ export function RoadLight({ density }: { density: Density }) {
   return (
     <defs>
       <linearGradient id={shadeId(density)} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="var(--color-road-line)" stopOpacity={0.16} />
+        <stop offset="0" stopColor="var(--color-road-line)" stopOpacity={0.1} />
         <stop offset="0.5" stopColor="var(--color-road-line)" stopOpacity={0} />
-        <stop offset="1" stopColor="var(--color-road-edge)" stopOpacity={0.28} />
+        <stop offset="1" stopColor="var(--color-road-edge)" stopOpacity={0.12} />
       </linearGradient>
     </defs>
   )
@@ -256,8 +256,9 @@ export function RoadLengths({ edges, nodes, scope }: {
 }
 
 /**
- * The road before any stage's colour: a pale sheath with a soft shade that keeps the strands clear
- * of the ground, and the lengths that lead from one stage to the next.
+ * The road before any stage's colour: a sheath in the colour of the ground, which only shows where
+ * a flower lies under it, the shade the bundle casts, and the lengths that lead from one stage to
+ * the next. Those are plain thread, so the stages carry the colour.
  */
 export function RoadBed({ edges, density, scope }: {
   edges: readonly PlacedEdge[]
@@ -268,23 +269,27 @@ export function RoadBed({ edges, density, scope }: {
   return (
     <g aria-hidden="true">
       <g className="vx-road-casing" fill="none" strokeLinecap="round">
-        {/* Wide steps, which the eye reads as one soft shade. */}
-        {[8, 4, 0].map((extra) => (
-          <use key={extra} href={`#${scope}`} stroke="var(--color-road-edge)" strokeWidth={wide + extra} opacity={0.026} transform="translate(0 4)" />
+        <use href={`#${scope}`} stroke="var(--color-surface-muted)" strokeWidth={wide} opacity={0.6} />
+        {/* Darker towards the middle, which the eye reads as one soft shade under the bundle. */}
+        {[1, 0.68, 0.36].map((part) => (
+          <use key={part} href={`#${scope}`} stroke="var(--color-road-edge)" strokeWidth={round(wide * part)} opacity={0.035} transform="translate(0 4)" />
         ))}
-        <use href={`#${scope}`} stroke="var(--color-surface)" strokeWidth={wide} opacity={0.86} />
       </g>
       {edges.map(({ edge, line, arm }, i) => (
         <g key={edge.id} data-length={lengthId(scope, edge.id)}>
-          <Bundle line={line} href={`#${lengthId(scope, edge.id)}`} colour="var(--color-road-surface)" arm={arm} density={density} spread={spreadOf(density) * 0.75} seed={i} />
+          <Bundle line={line} href={`#${lengthId(scope, edge.id)}`} colour="var(--color-control)" arm={arm} density={density} spread={spreadOf(density) * 0.75} seed={i} />
         </g>
       ))}
     </g>
   )
 }
 
-/** Light along the upper side of the main strand, broken as it is on a fibre that turns. */
-export function RoadGlint({ scope }: { scope: string }) {
+/**
+ * Light along one side of the main strand, broken as it is on a fibre that turns. The strand down
+ * the page is thinner, and there a broken light would read as the dashes on a street.
+ */
+export function RoadGlint({ scope, density }: { scope: string; density: Density }) {
+  const across = density.flow === 'across'
   return (
     <use
       aria-hidden="true"
@@ -294,9 +299,9 @@ export function RoadGlint({ scope }: { scope: string }) {
       stroke="var(--color-surface)"
       strokeWidth={0.9}
       strokeLinecap="round"
-      strokeDasharray="22 7 9 5 34 11 5 8"
-      opacity={0.42}
-      transform="translate(0 -1.3)"
+      strokeDasharray={across ? '22 7 9 5 34 11 5 8' : undefined}
+      opacity={across ? 0.42 : 0.26}
+      transform={across ? 'translate(0 -1.3)' : 'translate(-1 0)'}
     />
   )
 }
@@ -403,7 +408,7 @@ function CardGround({ node, height, fill, line, selected, className }: {
         d={outline}
         fill="transparent"
         stroke={selected ? line : 'var(--color-hairline)'}
-        strokeWidth={selected ? 3 : 1}
+        strokeWidth={selected ? 2 : 1}
       />
     </g>
   )
@@ -442,6 +447,8 @@ export function Station({
   const start = text.start !== undefined && text.category.length + text.start.length > 25 ? undefined : text.start
   const small = text.duration.length + (text.state?.length ?? 0) > 27 ? 12 : 14
   const ground = { node, fill: style.fill, line: style.line, selected }
+  const facts = text.details.length
+  const open = card.height + (facts === 0 ? 0 : facts * LABEL.detail + 8)
 
   return (
     <g
@@ -457,7 +464,7 @@ export function Station({
         )}
         <g className="route-stage-card">
           <CardGround {...ground} height={card.height} />
-          {card.open === card.height ? null : <CardGround {...ground} height={card.open} className="vx-near" />}
+          {facts === 0 ? null : <CardGround {...ground} height={open} className="vx-near" />}
           <path d={tile(x - 4, middle - 12, 24, 24, 6)} fill={style.line} />
           <CategoryIcon style={style} cx={x + 8} cy={middle} size={15} colour="var(--color-surface)" />
           <text x={x + 28} y={middle + 4.5} fill={style.ink} fontSize={LABEL.meta} fontWeight={600}>
@@ -579,6 +586,8 @@ export function RibbonSegment({
   const top = node.y - node.height / 2
   const size = Math.min(16, node.height - 8)
   const icon = size >= 8 && share >= 0.026
+  // A thin stage keeps its colour inside the line that marks it.
+  const line = !selected ? 1.5 : node.height < 20 ? 1.5 : 2.5
   return (
     <g data-step-id={node.step.id} data-selected={selected ? 'true' : undefined}>
       <title>{name}</title>
@@ -595,12 +604,12 @@ export function RibbonSegment({
       {hollow || marked || selected ? (
         <rect
           x={percent(node.x - node.width / 2)}
-          y={top + 2}
+          y={top + (selected ? line / 2 : 2)}
           width={percent(node.width)}
-          height={node.height - 4}
+          height={node.height - (selected ? line : 4)}
           fill="none"
           stroke={selected ? 'var(--color-ink-900)' : hollow ? style.ink : 'var(--color-surface)'}
-          strokeWidth={selected ? 3 : 1.5}
+          strokeWidth={line}
           strokeDasharray={selected ? undefined : '4 3'}
         />
       ) : null}

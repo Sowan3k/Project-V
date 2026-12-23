@@ -44,7 +44,8 @@ export function StageSteps({
           <span className="sr-only">: {previous.label}</span>
         </Link>
       )}
-      <span className="text-meta text-ink-500">
+      {/* A narrow panel has room for the two links. The number is also in the panel's title. */}
+      <span className="hidden text-meta whitespace-nowrap text-ink-500 @sm:inline">
         {t.route.stagePosition(index + 1, ordered.length)}
       </span>
       {next === undefined ? (

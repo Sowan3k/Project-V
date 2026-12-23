@@ -176,7 +176,7 @@ export function Road({
           />
         ))}
       </g>
-      <RoadGlint scope={scope} />
+      <RoadGlint scope={scope} density={density} />
 
       {/* Follow the road: the stretch between two stages opens the one it leads to. A second way
           in for a pointer, so it stays out of the tab order and the accessibility tree. */}
@@ -298,7 +298,7 @@ export function Ribbon({
         className="block"
       >
         {/* Shows through wherever nothing is under way. */}
-        <rect width="100%" height={frame.height} fill="var(--color-hairline)" />
+        <rect className="vx-ribbon-ground" width="100%" height={frame.height} fill="var(--color-hairline)" />
         {frame.nodes.map((node) => {
           const id = node.step.id
           const state = stateOf(id, annotations, strings)

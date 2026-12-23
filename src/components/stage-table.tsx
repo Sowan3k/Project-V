@@ -78,7 +78,7 @@ export function StageTable({
   return (
     <div id="route-table" className="@container min-h-0 min-w-0 flex-1 md:overflow-y-auto">
       {/* A narrow table drops columns, so their sort links move here. */}
-      <nav aria-label={words.sortBy} className="flex flex-wrap items-center gap-x-1 px-4 pt-2 text-meta @2xl:hidden">
+      <nav aria-label={words.sortBy} className="flex flex-wrap items-center gap-x-1 px-5 pt-2 text-meta @3xl:hidden">
         <span className="mr-1 text-ink-500">{words.sortBy}</span>
         {STAGE_SORTS.map((id) => (
           <Link
@@ -94,20 +94,20 @@ export function StageTable({
         ))}
       </nav>
 
-      <Sortable className="px-1 pb-8 @2xl:px-4">
+      <Sortable className="px-1 pb-8 @3xl:px-4">
         <table className="w-full text-left text-meta">
           <caption className="sr-only">{words.caption}</caption>
-          <thead className="sticky top-0 z-10 bg-surface shadow-[0_1px_0_var(--color-hairline)] @max-2xl:sr-only">
+          <thead className="sticky top-0 z-10 bg-surface shadow-[0_1px_0_var(--color-hairline)] @max-3xl:sr-only">
             <tr>
               <td className="w-9 p-0" />
               {heading('order', 'w-16')}
               <th scope="col" className="px-3 font-normal text-ink-700">
                 {words.stage}
               </th>
-              {heading('category', 'hidden @2xl:table-cell')}
-              {heading('time')}
-              {heading('start', 'hidden @2xl:table-cell')}
-              <th scope="col" className="hidden px-3 text-right font-normal whitespace-nowrap text-ink-700 @2xl:table-cell">
+              {heading('category', 'hidden @3xl:table-cell')}
+              {heading('time', 'hidden @3xl:table-cell')}
+              {heading('start', 'hidden @3xl:table-cell')}
+              <th scope="col" className="hidden px-3 text-right font-normal whitespace-nowrap text-ink-700 @3xl:table-cell">
                 {words.official}
               </th>
             </tr>
@@ -148,7 +148,7 @@ export function StageTable({
                     </button>
                   </td>
                   {/* The open stage carries the same filled, ringed number as its station. */}
-                  <td className="w-10 px-1 @2xl:px-2">
+                  <td className="w-10 px-1 @3xl:px-2">
                     <span
                       className={`flex size-7 items-center justify-center rounded-full text-meta tabular-nums ${
                         selected
@@ -160,7 +160,7 @@ export function StageTable({
                       {node.ordinal}
                     </span>
                   </td>
-                  <th scope="row" className="px-2 py-2.5 font-normal @2xl:px-3">
+                  <th scope="row" className="px-2 py-2.5 font-normal @3xl:px-3">
                     {/* The link covers the row, so the whole row opens the stage. */}
                     <Link
                       href={stepHrefs[step.id]!}
@@ -169,20 +169,22 @@ export function StageTable({
                     >
                       {step.label}
                     </Link>
-                    <span className="mt-1 flex items-center gap-2 text-ink-500 @2xl:hidden">
+                    <span className="mt-1 flex items-center gap-2 text-ink-500 @3xl:hidden">
                       <CategoryTile style={style} />
-                      {category}, {start}
+                      <span>
+                        {category}, {time}, <span className="whitespace-nowrap">{start}</span>
+                      </span>
                     </span>
                   </th>
-                  <td className="hidden px-3 text-ink-700 @2xl:table-cell">
+                  <td className="hidden px-3 text-ink-700 @3xl:table-cell">
                     <span className="flex items-center gap-2">
                       <CategoryTile style={style} />
                       {category}
                     </span>
                   </td>
-                  <td className="px-2 whitespace-nowrap text-ink-900 @2xl:px-3">{time}</td>
-                  <td className="hidden px-3 whitespace-nowrap text-ink-700 @2xl:table-cell">{start}</td>
-                  <td className="hidden px-3 text-right tabular-nums text-ink-700 @2xl:table-cell">
+                  <td className="hidden px-3 whitespace-nowrap text-ink-900 @3xl:table-cell">{time}</td>
+                  <td className="hidden px-3 whitespace-nowrap text-ink-700 @3xl:table-cell">{start}</td>
+                  <td className="hidden px-3 text-right tabular-nums text-ink-700 @3xl:table-cell">
                     {official === 0 ? (
                       <>
                         <span aria-hidden="true" className="text-ink-500">–</span>
