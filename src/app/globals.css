@@ -633,7 +633,12 @@ select.vx-field:disabled {
 
 /* The overview marks the stages on screen by quieting the rest. */
 [data-field-overview]:has([data-in-view]) [data-step-id] {
-  opacity: 0.35;
+  opacity: 0.42;
+}
+
+/* On paper a quiet colour stays a tint of itself. On the grey of the band it turns to mud. */
+[data-field-overview]:has([data-in-view]) .vx-ribbon-ground {
+  fill: var(--color-surface);
 }
 
 [data-field-overview] [data-step-id][data-in-view] {
@@ -720,8 +725,14 @@ select.vx-field:disabled {
     --panel-clear: calc(var(--panel-inline) + 1.5rem);
   }
 
-  .vx-workspace-body:has(> .vx-workspace-panel) :is([data-field-overview], [data-field-view]) {
+  .vx-workspace-body:has(> .vx-workspace-panel) [data-field-overview] {
     padding-inline-end: var(--panel-clear);
+  }
+
+  /* The field ends under the panel, so no slice of a card shows on the panel's far side. */
+  .vx-workspace-body:has(> .vx-workspace-panel) [data-field-view] {
+    margin-inline-end: calc(var(--panel-inline) - 1.25rem);
+    padding-inline-end: 2.75rem;
   }
 
   .vx-workspace-body:has(> .vx-workspace-panel) .vx-field-controls {
@@ -815,7 +826,7 @@ select.vx-field:disabled {
   }
 }
 
-/* The road on the moving ground: a pale edge keeps every colour of road clear of the flowers,
+/* The road on the moving ground: a sheath of plain ground keeps every colour of road clear of the flowers,
    and words outside a card carry their own outline. */
 .vx-road-casing {
   display: none;
@@ -1099,7 +1110,7 @@ select.vx-field:disabled {
 
 /* A number stands on the road: a close shade where it touches and a longer one below. */
 .route-station-rim {
-  filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.22)) drop-shadow(0 4px 5px oklch(0 0 0 / 0.2));
+  filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.14)) drop-shadow(0 4px 5px oklch(0 0 0 / 0.12));
 }
 
 /* Things set into the page: the overview band, a field to type in, the slot a switch slides in. */

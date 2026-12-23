@@ -66,7 +66,7 @@ export function RouteBar({
                 ? ''
                 : `, ${t.route.durationShort(route.flyWindow.estimatedDays)}`}
             </li>
-            <li>
+            <li className="text-balance">
               <FlyWindowNote window={route.flyWindow} dictionary={t} />
             </li>
             <li>

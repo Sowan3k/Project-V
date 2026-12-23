@@ -79,7 +79,7 @@ export const ROAD_NARROW: Density = {
   band: 0,
   stretch: 0,
   perMonth: 13,
-  bend: 30,
+  bend: 42,
   sway: 4.5,
   half: 70,
   track: 22,
